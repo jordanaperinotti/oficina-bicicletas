@@ -1,5 +1,6 @@
 package models;
 
+import exceptions.InsufficientStockException;
 import interfaces.Calculable;
 
 public class PartStock implements Calculable {

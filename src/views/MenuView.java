@@ -1,22 +1,19 @@
 package views;
 
-import java.time.Duration;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.ResolverStyle;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.Locale;
 import java.util.Scanner;
 
+import exceptions.BusinessRuleException;
+import exceptions.DuplicateRegistrationException;
+import exceptions.MechanicUnavailableException;
 import interfaces.Calculable;
 import models.Bicycle;
-import models.BusinessRuleException;
 import models.Customer;
-import models.DuplicateRegistrationException;
 import models.Mechanic;
-import models.MechanicUnavailableException;
 import models.Part;
 import models.PartStock;
 import models.Service;
@@ -177,7 +174,12 @@ public class MenuView {
         String description = readText("Descricao da ordem: ");
         Bicycle bicycle = selectBicycle();
         Mechanic mechanic = assignMechanic(bicycle);
-        int orderNumber = serviceOrders.stream().mapToInt(ServiceOrder::getNumber).max().orElse(0) + 1;
+        int orderNumber = 1;
+        for (ServiceOrder existingOrder : serviceOrders) {
+            if (existingOrder.getNumber() >= orderNumber) {
+                orderNumber = existingOrder.getNumber() + 1;
+            }
+        }
         ServiceOrder order = new ServiceOrder(orderNumber, description, bicycle, mechanic);
 
         System.out.println("Mecanico atribuido: " + mechanic.getName()
@@ -345,7 +347,16 @@ public class MenuView {
                 history.addAll(bicycle.getServiceHistory().getServiceOrders());
             }
         }
-        history.sort(Comparator.comparing(ServiceOrder::getOpeningDate).reversed());
+        for (int i = 0; i < history.size() - 1; i++) {
+            for (int j = i + 1; j < history.size(); j++) {
+                ServiceOrder first = history.get(i);
+                ServiceOrder second = history.get(j);
+                if (second.getOpeningDate().isAfter(first.getOpeningDate())) {
+                    history.set(i, second);
+                    history.set(j, first);
+                }
+            }
+        }
         listServiceOrders(history);
     }
 
@@ -372,14 +383,15 @@ public class MenuView {
 
     private static ArrayList<ServiceOrder> getOrdersDueSoon() {
         ArrayList<ServiceOrder> result = new ArrayList<>();
-        LocalDateTime now = LocalDateTime.now();
+        LocalDate today = LocalDate.now();
+        LocalDate limitDate = today.plusDays(3);
         for (ServiceOrder order : serviceOrders) {
             if (order.getStatus() == ServiceStatus.COMPLETED) {
                 continue;
             }
-            LocalDateTime endOfDeadline = order.getEstimatedDeliveryDate().atTime(23, 59, 59);
-            long hoursRemaining = Duration.between(now, endOfDeadline).toHours();
-            if (hoursRemaining >= 0 && hoursRemaining <= Duration.ofDays(3).toHours()) {
+            LocalDate deliveryDate = order.getEstimatedDeliveryDate();
+            if (!deliveryDate.isBefore(today)
+                    && !deliveryDate.isAfter(limitDate)) {
                 result.add(order);
             }
         }

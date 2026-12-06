@@ -3,6 +3,7 @@ package models;
 import java.time.LocalDate;
 import java.util.ArrayList;
 
+import exceptions.InvalidServiceOrderException;
 import interfaces.Calculable;
 
 public class ServiceOrder implements Calculable {

@@ -8,8 +8,8 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
+import exceptions.BusinessRuleException;
 import models.Bicycle;
-import models.BusinessRuleException;
 import models.Customer;
 import models.Mechanic;
 import models.Part;
