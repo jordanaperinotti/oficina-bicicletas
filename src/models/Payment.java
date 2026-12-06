@@ -9,8 +9,8 @@ public class Payment {
     private LocalDate paymentDate;
 
     public Payment(double amount, PaymentMethod method) {
-        if (amount <= 0) {
-            throw new IllegalArgumentException("Valor do pagamento deve ser positivo.");
+        if (!Double.isFinite(amount) || amount <= 0) {
+            throw new IllegalArgumentException("Valor do pagamento deve ser finito e positivo.");
         }
         if (method == null) {
             throw new IllegalArgumentException("Forma de pagamento e obrigatoria.");

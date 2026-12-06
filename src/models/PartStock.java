@@ -1,6 +1,8 @@
 package models;
 
-public class PartStock {
+import interfaces.Calculable;
+
+public class PartStock implements Calculable {
 
     private String description;
     private double unitPrice;
@@ -13,6 +15,9 @@ public class PartStock {
         }
         if (unitPrice < 0) {
             throw new IllegalArgumentException("Preco unitario nao pode ser negativo.");
+        }
+        if (!Double.isFinite(unitPrice)) {
+            throw new IllegalArgumentException("Preco unitario deve ser finito.");
         }
         if (availableQuantity < 0) {
             throw new IllegalArgumentException("Quantidade inicial nao pode ser negativa.");
@@ -27,6 +32,9 @@ public class PartStock {
         if (quantity <= 0) {
             throw new IllegalArgumentException("Quantidade de entrada deve ser positiva.");
         }
+        if (quantity > Integer.MAX_VALUE - availableQuantity) {
+            throw new IllegalArgumentException("Quantidade de estoque excede o limite permitido.");
+        }
         availableQuantity += quantity;
     }
 
@@ -34,16 +42,12 @@ public class PartStock {
         return quantity > 0 && quantity <= availableQuantity;
     }
 
-    /**
-     * Removes the given quantity from stock and returns it as a Part
-     * line item, ready to be added to a service order.
-     */
     public Part withdraw(int quantity) {
         if (quantity <= 0) {
             throw new IllegalArgumentException("Quantidade de saida deve ser positiva.");
         }
         if (quantity > availableQuantity) {
-            throw new IllegalStateException("Estoque insuficiente para " + description
+            throw new InsufficientStockException("Estoque insuficiente para " + description
                     + ". Disponivel: " + availableQuantity + ".");
         }
         availableQuantity -= quantity;
@@ -64,5 +68,10 @@ public class PartStock {
 
     public Supplier getSupplier() {
         return supplier;
+    }
+
+    @Override
+    public double calculateTotal() {
+        return unitPrice * availableQuantity;
     }
 }

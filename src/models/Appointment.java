@@ -12,7 +12,8 @@ public class Appointment {
         if (bicycle == null || scheduledAt == null) {
             throw new IllegalArgumentException("Bicicleta e data do agendamento sao obrigatorios.");
         }
-        if (scheduledAt.isBefore(LocalDateTime.now())) {
+        LocalDateTime now = LocalDateTime.now();
+        if (scheduledAt.isBefore(now)) {
             throw new IllegalArgumentException("Agendamento nao pode ser no passado.");
         }
         this.bicycle = bicycle;

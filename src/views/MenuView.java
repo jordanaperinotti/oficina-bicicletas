@@ -1,64 +1,110 @@
 package views;
 
+import java.time.Duration;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.ResolverStyle;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.Locale;
 import java.util.Scanner;
 
+import interfaces.Calculable;
 import models.Bicycle;
+import models.BusinessRuleException;
 import models.Customer;
+import models.DuplicateRegistrationException;
 import models.Mechanic;
+import models.MechanicUnavailableException;
+import models.Part;
+import models.PartStock;
 import models.Service;
 import models.ServiceOrder;
+import models.ServiceStatus;
+import models.Supplier;
+import persistence.FileManager;
 
 public class MenuView {
 
     private static Scanner scanner = new Scanner(System.in);
-    private static ArrayList<Customer> customers = new ArrayList<>();
-    private static ArrayList<Mechanic> mechanics = new ArrayList<>();
-    private static ArrayList<Bicycle> bicycles = new ArrayList<>();
-    private static ArrayList<ServiceOrder> serviceOrders = new ArrayList<>();
+    private static DateTimeFormatter BRAZILIAN_DATE =
+            DateTimeFormatter.ofPattern("dd/MM/uuuu", Locale.forLanguageTag("pt-BR"))
+                    .withResolverStyle(ResolverStyle.STRICT);
+    private static FileManager fileManager;
+    private static ArrayList<Customer> customers;
+    private static ArrayList<Mechanic> mechanics;
+    private static ArrayList<Bicycle> bicycles;
+    private static ArrayList<ServiceOrder> serviceOrders;
+    private static ArrayList<PartStock> stock;
 
-    public static void start() {
+    public static void start(FileManager manager) {
+        fileManager = manager;
+        customers = fileManager.getCustomers();
+        mechanics = fileManager.getMechanics();
+        bicycles = fileManager.getBicycles();
+        serviceOrders = fileManager.getServiceOrders();
+        stock = fileManager.getStock();
+
         int option;
         do {
             displayMenu();
             option = readInteger("Escolha uma opcao: ");
-
-            switch (option) {
-                case 1:
-                    registerCustomer();
-                    break;
-                case 2:
-                    registerMechanic();
-                    break;
-                case 3:
-                    registerBicycle();
-                    break;
-                case 4:
-                    openServiceOrder();
-                    break;
-                case 5:
-                    listCustomers();
-                    break;
-                case 6:
-                    listMechanics();
-                    break;
-                case 7:
-                    listBicycles();
-                    break;
-                case 8:
-                    listServiceOrders();
-                    break;
-                case 0:
-                    System.out.println("Sistema encerrado.");
-                    break;
-                default:
-                    System.out.println("Opcao invalida.");
+            try {
+                switch (option) {
+                    case 1:
+                        registerCustomer();
+                        break;
+                    case 2:
+                        registerMechanic();
+                        break;
+                    case 3:
+                        registerBicycle();
+                        break;
+                    case 4:
+                        openServiceOrder();
+                        break;
+                    case 5:
+                        listCustomers();
+                        break;
+                    case 6:
+                        listMechanics();
+                        break;
+                    case 7:
+                        listBicycles();
+                        break;
+                    case 8:
+                        listServiceOrders(serviceOrders);
+                        break;
+                    case 9:
+                        manageStock();
+                        break;
+                    case 10:
+                        manageServiceOrder();
+                        break;
+                    case 11:
+                        displayReports();
+                        break;
+                    case 12:
+                        saveData();
+                        break;
+                    case 0:
+                        saveData();
+                        System.out.println("Sistema encerrado.");
+                        break;
+                    default:
+                        System.out.println("Opcao invalida.");
+                }
+            } catch (BusinessRuleException error) {
+                System.out.println("Operacao nao realizada: " + error.getMessage());
+            } catch (IllegalArgumentException error) {
+                System.out.println("Operacao nao realizada: " + error.getMessage());
             }
         } while (option != 0);
     }
 
     private static void displayMenu() {
-        System.out.println("\n=== Oficina de Bicicletas ===");
+        System.out.println("\n=== Oficina Pedal Certo ===");
         System.out.println("1. Cadastrar cliente");
         System.out.println("2. Cadastrar mecanico");
         System.out.println("3. Cadastrar bicicleta");
@@ -67,26 +113,36 @@ public class MenuView {
         System.out.println("6. Listar mecanicos");
         System.out.println("7. Listar bicicletas");
         System.out.println("8. Listar ordens de servico");
-        System.out.println("0. Sair");
+        System.out.println("9. Cadastrar pecas / entrada no estoque");
+        System.out.println("10. Atualizar ordem (status, prazo ou pecas)");
+        System.out.println("11. Buscas e relatorios");
+        System.out.println("12. Salvar dados");
+        System.out.println("0. Salvar e sair");
     }
 
     private static void registerCustomer() {
         System.out.println("\n--- Cadastro de cliente ---");
-        String name = readText("Nome: ");
-        String phone = readText("Telefone: ");
         String cpf = readText("CPF: ");
-        String address = readText("Endereco: ");
-        customers.add(new Customer(name, phone, cpf, address));
+        Customer existing = findCustomerByCpf(cpf);
+        if (existing != null) {
+            System.out.println("Cliente ja cadastrado; sera utilizado o registro existente: " + existing.getName());
+            return;
+        }
+        customers.add(new Customer(readText("Nome: "), readText("Telefone: "), cpf,
+                readText("Endereco: ")));
+        saveData();
         System.out.println("Cliente cadastrado.");
     }
 
     private static void registerMechanic() {
         System.out.println("\n--- Cadastro de mecanico ---");
-        String name = readText("Nome: ");
-        String phone = readText("Telefone: ");
-        String registrationNumber = readText("Matricula: ");
-        double salary = readDouble("Salario: ");
-        mechanics.add(new Mechanic(name, phone, registrationNumber, salary));
+        String badge = readText("Matricula: ");
+        if (findMechanicByBadge(badge) != null) {
+            throw new DuplicateRegistrationException("Ja existe um mecanico com essa matricula.");
+        }
+        mechanics.add(new Mechanic(readText("Nome: "), readText("Telefone: "), badge,
+                readNonNegativeDouble("Salario: ")));
+        saveData();
         System.out.println("Mecanico cadastrado.");
     }
 
@@ -97,12 +153,17 @@ public class MenuView {
         }
 
         System.out.println("\n--- Cadastro de bicicleta ---");
+        String frameNumber = readText("Numero de serie/quadro: ");
+        if (findBicycleByFrame(frameNumber) != null) {
+            throw new DuplicateRegistrationException("Ja existe uma bicicleta com esse numero de quadro.");
+        }
         String brand = readText("Marca: ");
         String model = readText("Modelo: ");
         String color = readText("Cor: ");
         int year = readInteger("Ano: ");
         Customer customer = selectCustomer();
-        bicycles.add(new Bicycle(brand, model, color, year, customer));
+        bicycles.add(new Bicycle(frameNumber, brand, model, color, year, customer));
+        saveData();
         System.out.println("Bicicleta cadastrada.");
     }
 
@@ -115,45 +176,266 @@ public class MenuView {
         System.out.println("\n--- Nova ordem de servico ---");
         String description = readText("Descricao da ordem: ");
         Bicycle bicycle = selectBicycle();
-        Mechanic mechanic = selectMechanic();
-        int orderNumber = serviceOrders.size() + 1;
-        ServiceOrder serviceOrder = new ServiceOrder(orderNumber, description, bicycle, mechanic);
+        Mechanic mechanic = assignMechanic(bicycle);
+        int orderNumber = serviceOrders.stream().mapToInt(ServiceOrder::getNumber).max().orElse(0) + 1;
+        ServiceOrder order = new ServiceOrder(orderNumber, description, bicycle, mechanic);
 
+        System.out.println("Mecanico atribuido: " + mechanic.getName()
+                + " | Prazo minimo inicial: " + formatDate(order.getEstimatedDeliveryDate()));
         System.out.println("Adicione os servicos (descricao vazia para encerrar).");
         while (true) {
             String serviceDescription = readText("Descricao do servico: ");
             if (serviceDescription.isEmpty()) {
-                if (serviceOrder.getServices().isEmpty()) {
+                if (order.getServices().isEmpty()) {
                     System.out.println("Informe ao menos um servico.");
                     continue;
                 }
                 break;
             }
             double laborCost = readNonNegativeDouble("Valor da mao de obra: ");
-            serviceOrder.addService(new Service(serviceDescription, laborCost));
+            order.addService(new Service(serviceDescription, laborCost));
         }
 
-        serviceOrders.add(serviceOrder);
-        bicycle.getServiceHistory().addServiceOrder(serviceOrder);
-        System.out.println("Ordem de servico " + orderNumber + " aberta. Prazo inicial: 5 dias.");
+        serviceOrders.add(order);
+        bicycle.getServiceHistory().addServiceOrder(order);
+        saveData();
+        System.out.println("Ordem de servico " + orderNumber + " aberta.");
+    }
+
+    private static Mechanic assignMechanic(Bicycle bicycle) {
+        Mechanic previousMechanic = bicycle.getServiceHistory().getLastMechanic();
+        if (previousMechanic != null && isMechanicAvailable(previousMechanic)) {
+            return previousMechanic;
+        }
+        for (Mechanic mechanic : mechanics) {
+            if (isMechanicAvailable(mechanic)) {
+                return mechanic;
+            }
+        }
+        throw new MechanicUnavailableException("Nao ha mecanico livre para receber esta ordem.");
+    }
+
+    private static boolean isMechanicAvailable(Mechanic mechanic) {
+        for (ServiceOrder order : serviceOrders) {
+            if (order.getMechanic() == mechanic
+                    && order.getStatus() != ServiceStatus.COMPLETED
+                    && order.getStatus() != ServiceStatus.WAITING_FOR_PICKUP) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static void manageStock() {
+        System.out.println("\n--- Cadastro / entrada de pecas ---");
+        String description = readText("Descricao da peca: ");
+        PartStock item = findStockItem(description);
+        if (item == null) {
+            double price = readNonNegativeDouble("Preco unitario: ");
+            int quantity = readPositiveInteger("Quantidade inicial: ");
+            String supplierName = readText("Fornecedor (vazio se nao informado): ");
+            Supplier supplier = supplierName.isEmpty() ? null
+                    : new Supplier(supplierName, readText("CNPJ: "), readText("Telefone: "),
+                            readText("E-mail: "));
+            stock.add(new PartStock(description, price, quantity, supplier));
+        } else {
+            System.out.println("Estoque atual: " + item.getAvailableQuantity());
+            item.addStock(readPositiveInteger("Quantidade de entrada: "));
+        }
+        saveData();
+        System.out.println("Estoque atualizado.");
+    }
+
+    private static void manageServiceOrder() {
+        if (serviceOrders.isEmpty()) {
+            System.out.println("Nao ha ordens de servico.");
+            return;
+        }
+        listServiceOrders(serviceOrders);
+        ServiceOrder order = serviceOrders.get(readIndex("Numero da ordem na lista: ", serviceOrders.size()));
+        System.out.println("1. Atualizar status");
+        System.out.println("2. Alterar prazo");
+        System.out.println("3. Utilizar peca do estoque");
+        int option = readInteger("Escolha uma opcao: ");
+        switch (option) {
+            case 1:
+                ServiceStatus[] statuses = ServiceStatus.values();
+                for (int i = 0; i < statuses.length; i++) {
+                    System.out.println((i + 1) + ". " + statuses[i]);
+                }
+                order.updateStatus(statuses[readIndex("Novo status: ", statuses.length)]);
+                break;
+            case 2:
+                LocalDate deadline = readDate("Novo prazo (dd/mm/aaaa): ", LocalDate.now());
+                order.updateEstimatedDeliveryDate(deadline);
+                break;
+            case 3:
+                if (stock.isEmpty()) {
+                    System.out.println("Cadastre pecas no estoque primeiro.");
+                    return;
+                }
+                listStock();
+                PartStock selectedPart = stock.get(readIndex("Peca na lista: ", stock.size()));
+                Part part = selectedPart.withdraw(readPositiveInteger("Quantidade utilizada: "));
+                order.addPart(part);
+                break;
+            default:
+                System.out.println("Opcao invalida.");
+                return;
+        }
+        saveData();
+        System.out.println("Ordem atualizada. Total: R$ " + String.format("%.2f", order.calculateTotal()));
+    }
+
+    private static void displayReports() {
+        System.out.println("\n--- Buscas e relatorios ---");
+        System.out.println("1. Historico de ordens por CPF do cliente");
+        System.out.println("2. Ordens por status");
+        System.out.println("3. Ordens em atraso");
+        System.out.println("4. Prazos nos proximos 3 dias");
+        System.out.println("5. Pecas com estoque baixo (ate 2 unidades)");
+        System.out.println("6. Ordens aguardando retirada");
+        System.out.println("7. Saldo pendente das ordens");
+        System.out.println("8. Resumo financeiro de ordens e estoque");
+        int option = readInteger("Escolha uma consulta: ");
+        switch (option) {
+            case 1:
+                showCustomerHistory(readText("CPF do cliente: "));
+                break;
+            case 2:
+                ServiceStatus[] statuses = ServiceStatus.values();
+                for (int i = 0; i < statuses.length; i++) {
+                    System.out.println((i + 1) + ". " + statuses[i]);
+                }
+                listServiceOrders(filterByStatus(statuses[readIndex("Status: ", statuses.length)]));
+                break;
+            case 3:
+                listServiceOrders(getOverdueOrders());
+                break;
+            case 4:
+                listServiceOrders(getOrdersDueSoon());
+                break;
+            case 5:
+                listLowStock();
+                break;
+            case 6:
+                listServiceOrders(filterByStatus(ServiceStatus.WAITING_FOR_PICKUP));
+                break;
+            case 7:
+                listOutstandingBalances();
+                break;
+            case 8:
+                showCalculableSummary();
+                break;
+            default:
+                System.out.println("Consulta invalida.");
+        }
+    }
+
+    private static void showCustomerHistory(String cpf) {
+        Customer customer = findCustomerByCpf(cpf);
+        if (customer == null) {
+            System.out.println("Cliente nao encontrado.");
+            return;
+        }
+        System.out.println("Historico de " + customer.getName() + ":");
+        ArrayList<ServiceOrder> history = new ArrayList<>();
+        for (Bicycle bicycle : bicycles) {
+            if (bicycle.getCustomer() == customer) {
+                history.addAll(bicycle.getServiceHistory().getServiceOrders());
+            }
+        }
+        history.sort(Comparator.comparing(ServiceOrder::getOpeningDate).reversed());
+        listServiceOrders(history);
+    }
+
+    private static ArrayList<ServiceOrder> filterByStatus(ServiceStatus status) {
+        ArrayList<ServiceOrder> result = new ArrayList<>();
+        for (ServiceOrder order : serviceOrders) {
+            if (order.getStatus() == status) {
+                result.add(order);
+            }
+        }
+        return result;
+    }
+
+    private static ArrayList<ServiceOrder> getOverdueOrders() {
+        ArrayList<ServiceOrder> result = new ArrayList<>();
+        for (ServiceOrder order : serviceOrders) {
+            if (order.getStatus() != ServiceStatus.COMPLETED
+                    && order.getEstimatedDeliveryDate().isBefore(LocalDate.now())) {
+                result.add(order);
+            }
+        }
+        return result;
+    }
+
+    private static ArrayList<ServiceOrder> getOrdersDueSoon() {
+        ArrayList<ServiceOrder> result = new ArrayList<>();
+        LocalDateTime now = LocalDateTime.now();
+        for (ServiceOrder order : serviceOrders) {
+            if (order.getStatus() == ServiceStatus.COMPLETED) {
+                continue;
+            }
+            LocalDateTime endOfDeadline = order.getEstimatedDeliveryDate().atTime(23, 59, 59);
+            long hoursRemaining = Duration.between(now, endOfDeadline).toHours();
+            if (hoursRemaining >= 0 && hoursRemaining <= Duration.ofDays(3).toHours()) {
+                result.add(order);
+            }
+        }
+        return result;
+    }
+
+    private static void listLowStock() {
+        boolean found = false;
+        for (PartStock item : stock) {
+            if (item.getAvailableQuantity() <= 2) {
+                System.out.println(item.getDescription() + " | disponivel: "
+                        + item.getAvailableQuantity());
+                found = true;
+            }
+        }
+        if (!found) {
+            System.out.println("Nao ha pecas com estoque baixo.");
+        }
+    }
+
+    private static void listOutstandingBalances() {
+        boolean found = false;
+        for (ServiceOrder order : serviceOrders) {
+            if (order.getRemainingBalance() > 0) {
+                System.out.println("OS " + order.getNumber() + " | cliente: "
+                        + order.getBicycle().getCustomer().getName() + " | saldo: R$ "
+                        + String.format("%.2f", order.getRemainingBalance()));
+                found = true;
+            }
+        }
+        if (!found) {
+            System.out.println("Nao ha saldos pendentes.");
+        }
+    }
+
+    private static void showCalculableSummary() {
+        ArrayList<Calculable> calculations = new ArrayList<>();
+        calculations.addAll(serviceOrders);
+        calculations.addAll(stock);
+        double total = 0;
+        for (Calculable item : calculations) {
+            double value = item.calculateTotal();
+            System.out.println(item.getClass().getSimpleName() + ": R$ " + String.format("%.2f", value));
+            total += value;
+        }
+        System.out.println("Total de ordens e estoque: R$ " + String.format("%.2f", total));
     }
 
     private static Customer selectCustomer() {
         listCustomers();
-        int index = readIndex("Numero do cliente: ", customers.size());
-        return customers.get(index);
+        return customers.get(readIndex("Numero do cliente: ", customers.size()));
     }
 
     private static Bicycle selectBicycle() {
         listBicycles();
-        int index = readIndex("Numero da bicicleta: ", bicycles.size());
-        return bicycles.get(index);
-    }
-
-    private static Mechanic selectMechanic() {
-        listMechanics();
-        int index = readIndex("Numero do mecanico: ", mechanics.size());
-        return mechanics.get(index);
+        return bicycles.get(readIndex("Numero da bicicleta: ", bicycles.size()));
     }
 
     private static void listCustomers() {
@@ -164,8 +446,8 @@ public class MenuView {
         }
         for (int i = 0; i < customers.size(); i++) {
             Customer customer = customers.get(i);
-            System.out.println((i + 1) + ". " + customer.getName() + " | CPF: " + customer.getCpf() + " | Telefone: "
-                    + customer.getPhone() + " | Endereco: " + customer.getAddress());
+            System.out.println((i + 1) + ". " + customer.getName() + " | CPF: " + customer.getCpf()
+                    + " | Telefone: " + customer.getPhone() + " | Endereco: " + customer.getAddress());
         }
     }
 
@@ -177,8 +459,8 @@ public class MenuView {
         }
         for (int i = 0; i < mechanics.size(); i++) {
             Mechanic mechanic = mechanics.get(i);
-            System.out.println((i + 1) + ". " + mechanic.getName()
-                    + " | Matricula: " + mechanic.getBadge());
+            System.out.println((i + 1) + ". " + mechanic.getName() + " | Matricula: " + mechanic.getBadge()
+                    + " | " + (isMechanicAvailable(mechanic) ? "Livre" : "Ocupado"));
         }
     }
 
@@ -190,32 +472,94 @@ public class MenuView {
         }
         for (int i = 0; i < bicycles.size(); i++) {
             Bicycle bicycle = bicycles.get(i);
-            System.out.println((i + 1) + ". " + bicycle.getBrand() + " "
-                    + bicycle.getModel() + " (" + bicycle.getYear() + ")"
+            System.out.println((i + 1) + ". " + bicycle.getBrand() + " " + bicycle.getModel()
+                    + " (" + bicycle.getYear() + ") | Quadro: " + bicycle.getFrameNumber()
                     + " | Cliente: " + bicycle.getCustomer().getName());
         }
     }
 
-    private static void listServiceOrders() {
-        System.out.println("\n--- Ordens de servico ---");
-        if (serviceOrders.isEmpty()) {
-            System.out.println("Nenhuma ordem de servico cadastrada.");
+    private static void listServiceOrders(ArrayList<ServiceOrder> orders) {
+        System.out.println("\n--- Ordens de servico (" + orders.size() + ") ---");
+        if (orders.isEmpty()) {
+            System.out.println("Nenhuma ordem encontrada.");
             return;
         }
-        for (ServiceOrder serviceOrder : serviceOrders) {
-            System.out.println("OS " + serviceOrder.getNumber()
-                    + " | Status: " + serviceOrder.getStatus()
-                    + " | Bicicleta: " + serviceOrder.getBicycle().getBrand()
-                    + " " + serviceOrder.getBicycle().getModel()
-                    + " | Mecanico: " + serviceOrder.getMechanic().getName()
-                    + " | Previsao: " + serviceOrder.getEstimatedDeliveryDate()
-                    + " | Total: R$ " + serviceOrder.calculateTotal());
+        for (ServiceOrder order : orders) {
+            System.out.println("OS " + order.getNumber() + " | " + order.getStatus()
+                    + " | Bicicleta: " + order.getBicycle().getBrand() + " "
+                    + order.getBicycle().getModel() + " | Cliente: "
+                    + order.getBicycle().getCustomer().getName()
+                    + " | Mecanico: " + order.getMechanic().getName()
+                    + " | Prazo: " + formatDate(order.getEstimatedDeliveryDate())
+                    + " | Total: R$ " + String.format("%.2f", order.calculateTotal()));
         }
     }
 
+    private static void listStock() {
+        System.out.println("\n--- Estoque ---");
+        for (int i = 0; i < stock.size(); i++) {
+            PartStock item = stock.get(i);
+            System.out.println((i + 1) + ". " + item.getDescription() + " | R$ "
+                    + String.format("%.2f", item.getUnitPrice()) + " | quantidade: "
+                    + item.getAvailableQuantity());
+        }
+    }
+
+    private static Customer findCustomerByCpf(String cpf) {
+        String normalizedCpf = normalize(cpf);
+        for (Customer customer : customers) {
+            if (normalize(customer.getCpf()).equals(normalizedCpf)) {
+                return customer;
+            }
+        }
+        return null;
+    }
+
+    private static Mechanic findMechanicByBadge(String badge) {
+        for (Mechanic mechanic : mechanics) {
+            if (mechanic.getBadge().equalsIgnoreCase(badge.trim())) {
+                return mechanic;
+            }
+        }
+        return null;
+    }
+
+    private static Bicycle findBicycleByFrame(String frameNumber) {
+        for (Bicycle bicycle : bicycles) {
+            if (bicycle.getFrameNumber().equalsIgnoreCase(frameNumber.trim())) {
+                return bicycle;
+            }
+        }
+        return null;
+    }
+
+    private static PartStock findStockItem(String description) {
+        for (PartStock item : stock) {
+            if (item.getDescription().equalsIgnoreCase(description.trim())) {
+                return item;
+            }
+        }
+        return null;
+    }
+
+    private static String normalize(String value) {
+        return value.replaceAll("[^0-9A-Za-z]", "").toLowerCase();
+    }
+
+    private static void saveData() {
+        fileManager.saveData();
+    }
+
     private static String readText(String message) {
-        System.out.print(message);
-        return scanner.nextLine().trim();
+        while (true) {
+            System.out.print(message);
+            String input = scanner.nextLine().trim();
+            if (input.contains(";")) {
+                System.out.println("Use outro caractere: o ponto e virgula separa as colunas do CSV.");
+                continue;
+            }
+            return input;
+        }
     }
 
     private static int readInteger(String message) {
@@ -229,14 +573,29 @@ public class MenuView {
         }
     }
 
+    private static int readPositiveInteger(String message) {
+        while (true) {
+            int value = readInteger(message);
+            if (value > 0) {
+                return value;
+            }
+            System.out.println("O valor deve ser positivo.");
+        }
+    }
+
     private static double readDouble(String message) {
         while (true) {
             String input = readText(message).replace(',', '.');
             try {
-                return Double.parseDouble(input);
+                double value = Double.parseDouble(input);
+                if (Double.isFinite(value)) {
+                    return value;
+                }
             } catch (NumberFormatException error) {
                 System.out.println("Digite um valor numerico valido.");
+                continue;
             }
+            System.out.println("Digite um valor numerico finito.");
         }
     }
 
@@ -248,6 +607,27 @@ public class MenuView {
             }
             System.out.println("O valor nao pode ser negativo.");
         }
+    }
+
+    private static LocalDate readDate(String message, LocalDate earliestDate) {
+        while (true) {
+            String input = readText(message);
+            try {
+                LocalDate date = LocalDate.parse(input, BRAZILIAN_DATE);
+                if (date.isBefore(earliestDate)) {
+                    System.out.println("O prazo nao pode ser anterior a "
+                            + formatDate(earliestDate) + ".");
+                    continue;
+                }
+                return date;
+            } catch (java.time.format.DateTimeParseException error) {
+                System.out.println("Data invalida. Informe uma data existente no formato dd/mm/aaaa.");
+            }
+        }
+    }
+
+    private static String formatDate(LocalDate date) {
+        return date.format(BRAZILIAN_DATE);
     }
 
     private static int readIndex(String message, int count) {
