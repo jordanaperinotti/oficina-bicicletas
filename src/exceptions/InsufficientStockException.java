@@ -1,4 +1,4 @@
-package models;
+package exceptions;
 
 public class InsufficientStockException extends BusinessRuleException {
 
