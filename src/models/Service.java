@@ -9,8 +9,8 @@ public class Service {
         if (description == null || description.isBlank()) {
             throw new IllegalArgumentException("Descricao do servico e obrigatoria.");
         }
-        if (laborCost < 0) {
-            throw new IllegalArgumentException("Valor da mao de obra nao pode ser negativo.");
+        if (!Double.isFinite(laborCost) || laborCost < 0) {
+            throw new IllegalArgumentException("Valor da mao de obra deve ser finito e nao negativo.");
         }
         this.description = description;
         this.laborCost = laborCost;

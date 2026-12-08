@@ -11,6 +11,9 @@ public class Supplier {
         if (name == null || name.isBlank()) {
             throw new IllegalArgumentException("Nome do fornecedor e obrigatorio.");
         }
+        if (cnpj == null || phone == null || email == null) {
+            throw new IllegalArgumentException("Dados do fornecedor nao podem ser nulos.");
+        }
         this.name = name;
         this.cnpj = cnpj;
         this.phone = phone;

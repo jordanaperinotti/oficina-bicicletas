@@ -1,6 +1,10 @@
-# Oficina de Bicicletas
+# Oficina de Bicicletas — Pedal Certo
 
-Aplicação Java inicial para cadastro de clientes, mecânicos e bicicletas, bem como abertura e consulta de ordens de serviço. Nesta fase inicial da implementação, os dados ficam em memória durante a execução. Posteriormente, com o andamento do projeto os dados serão armazenados em arquivo.
+Aplicação de console em Java 17 para controlar clientes, bicicletas, mecânicos, ordens de serviço e estoque de peças. Os dados são carregados ao iniciar e gravados em arquivos CSV na pasta `data`, com `;` como separador.
+
+O programa cria a pasta `data` e os CSVs necessários ao salvar. Para manter os dados, não remova essa pasta. Datas são digitadas/exibidas como `dd/mm/aaaa` e gravadas nos CSVs como `aaaa-mm-dd` (ISO); números decimais são gravados com ponto.
+
+O `main` cria o `FileManager` e carrega os dados antes de iniciar o menu. O `MenuView` usa as listas carregadas e pede ao `FileManager` para salvar após as alterações.
 
 ## Diagrama de classes
 
@@ -25,7 +29,7 @@ Aplicação Java inicial para cadastro de clientes, mecânicos e bicicletas, bem
 
 - Um `Customer` pode ter várias bicicletas; cada `Bicycle` cadastrada pertence a um cliente.
 - Uma `ServiceOrder` registra a bicicleta atendida, o mecânico responsável, a descrição, as datas, o status, a mão de obra e as peças utilizadas.
-- `ServiceStatus` enumera os estados iniciais: `OPEN`, `IN_PROGRESS`, `WAITING_FOR_PART`, `UNDER_REVIEW_AND_TESTING`, `WAITING_FOR_PICKUP` e `COMPLETED`.
+- `ServiceStatus` enumera os estados: `OPEN`, `IN_PROGRESS`, `WAITING_FOR_PART`, `UNDER_REVIEW_AND_TESTING`, `WAITING_FOR_PICKUP` e `COMPLETED`.
 - `Service` representa cada serviço realizado (revisão, troca de freio etc.), com descrição e valor da mão de obra. Uma `ServiceOrder` tem um ou mais serviços, e a mão de obra da ordem é a soma deles.
 - `Part` representa um item e sua quantidade na ordem de serviço.
 - `PartStock` controla o estoque de cada peça (quantidade disponível, preço e `Supplier`). A baixa (`withdraw`) valida o saldo e devolve um `Part` pronto para ser adicionado à ordem.
@@ -36,13 +40,14 @@ Aplicação Java inicial para cadastro de clientes, mecânicos e bicicletas, bem
 - `Calculable` é implementada por `ServiceOrder`, que calcula a mão de obra dos serviços mais o valor das peças.
 - `Model` será extraída em uma próxima etapa. Por enquanto, a bicicleta guarda marca e modelo como textos.
 
-### Regras previstas para evolução
+## Funcionalidades disponíveis
 
-- O prazo inicial da ordem é de cinco dias a partir da abertura.
-- Se for necessário solicitar uma peça ao revendedor, a ordem deve passar para `WAITING_FOR_PART` e a previsão deve ser atualizada.
-- A atribuição automática deve priorizar o mecânico que atendeu anteriormente a bicicleta, caso esteja disponível; caso contrário, deve escolher um mecânico livre.
-- A disponibilidade dos mecânicos, a extensão do prazo por espera de peças e a persistência dos dados ainda precisam ser implementados.
+- Cadastro e listagem de clientes, mecânicos e bicicletas. CPF, matrícula e número do quadro são usados para evitar duplicidades.
+- Abertura de ordem com prazo inicial de cinco dias e ao menos um serviço; a atribuição prioriza o último mecânico da bicicleta se estiver livre e, caso contrário, seleciona outro mecânico livre.
+- Atualização de status e prazo, baixa de peças do estoque e cálculo de mão de obra mais peças.
+- Consultas por histórico do cliente, status, atrasos, prazos próximos, estoque baixo, ordens aguardando retirada e saldos pendentes.
+- Exceções de regra de negócio tratadas no menu para que erros como falta de estoque ou de mecânico não encerrem o programa.
+- CSVs separados para clientes, mecânicos, bicicletas, estoque, ordens e itens de serviço/peças. As ordens são reabertas ligadas às mesmas bicicletas e mecânicos após o carregamento.
+- A leitura confere cabeçalhos, quantidade de campos, tipos, identificadores repetidos e referências; ignora linhas inválidas com aviso, sem deixar relações apontarem para registros inexistentes. Quando algo é ignorado, os arquivos originais são copiados para `data/backup-<data e hora>`. O ponto e vírgula separa colunas, então não pode ser usado dentro dos campos digitados.
 
-## O que já funciona
-
-O menu de terminal permite cadastrar e listar clientes, mecânicos e bicicletas, abrir ordens de serviços (com um ou mais serviços) e consultar as ordens. Cada ordem aberta entra no histórico da bicicleta. Fornecedores, estoque, pagamentos e agendamentos já têm modelo, mas ainda não têm opção no menu. Os cadastros e as ordens usam `ArrayList` e são perdidos ao encerrar o programa.
+Pagamentos são registrados em "Atualizar ordem" e gravados em `payments.csv`. Agendamentos possuem modelo, mas ainda não têm operação no menu.
