@@ -19,11 +19,6 @@ public class ServiceHistory {
         serviceOrders.add(serviceOrder);
     }
 
-    /**
-     * Returns the mechanic from the most recent order, or null when the
-     * bicycle has never been serviced. Supports the planned rule of
-     * prioritizing the mechanic who previously serviced the bicycle.
-     */
     public Mechanic getLastMechanic() {
         if (serviceOrders.isEmpty()) {
             return null;
