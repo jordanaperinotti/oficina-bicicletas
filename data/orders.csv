@@ -1,0 +1,4 @@
+number;description;status;frame_number;badge;opening_date;due_date
+1;Troca da câmara de ar traseira;COMPLETED;DEMO-003;M002;2026-12-01;2026-12-06
+2;Revisão dos freios;WAITING_FOR_PICKUP;DEMO-001;M001;2026-12-02;2026-12-07
+3;Regulagem do câmbio traseiro;IN_PROGRESS;DEMO-002;M001;2026-12-02;2026-12-07

@@ -6,6 +6,12 @@ O programa cria a pasta `data` e os CSVs necessários ao salvar. Para manter os 
 
 O `main` cria o `FileManager` e carrega os dados antes de iniciar o menu. O `MenuView` usa as listas carregadas e pede ao `FileManager` para salvar após as alterações.
 
+## Dados de demonstração
+
+Use os oito CSVs de [data/](data/) para a apresentação. Eles contêm dados fictícios, incluindo uma ordem quitada, uma aguardando retirada com pagamento parcial e uma em andamento.
+
+Execute o programa a partir da raiz do projeto para carregar esses dados. O programa salva as alterações na própria pasta `data`.
+
 ## Diagrama de classes
 
 ![Diagrama de classes](docs/class-diagram.png)

@@ -1,0 +1,3 @@
+order_number;amount;method;payment_date
+1;60.0;PIX;2026-12-03
+2;40.0;CASH;2026-12-04
