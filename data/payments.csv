@@ -1,3 +1,5 @@
 order_number;amount;method;payment_date
 1;60.0;PIX;2026-12-03
 2;40.0;CASH;2026-12-04
+4;35.0;DEBIT_CARD;2026-12-04
+5;50.0;CREDIT_CARD;2026-12-05

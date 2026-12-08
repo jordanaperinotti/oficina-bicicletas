@@ -2,3 +2,5 @@ description;price;quantity;supplier_name;cnpj;phone;email
 Cabo de freio;15.0;12;Fornecedor Demo;00.000.000/0000-01;(00) 0000-0021;estoque@example.com
 Pastilha de freio;45.0;2;Fornecedor Demo;00.000.000/0000-01;(00) 0000-0021;estoque@example.com
 Câmara de ar aro 26;35.0;8;Fornecedor Demo;00.000.000/0000-01;(00) 0000-0021;estoque@example.com
+Corrente de bicicleta;65.0;6;Fornecedor Demo;00.000.000/0000-01;(00) 0000-0021;estoque@example.com
+Pneu aro 26;90.0;1;Fornecedor Demo;00.000.000/0000-01;(00) 0000-0021;estoque@example.com
