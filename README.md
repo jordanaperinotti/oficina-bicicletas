@@ -6,6 +6,14 @@ O programa cria a pasta `data` e os CSVs necessários ao salvar. Para manter os 
 
 O `main` cria o `FileManager` e carrega os dados antes de iniciar o menu. O `MenuView` usa as listas carregadas e pede ao `FileManager` para salvar após as alterações.
 
+## Dados de demonstração
+
+Os oito CSVs de [data/](data/) contêm dados fictícios para a apresentação. Há quatro ordens no histórico de cada cliente, duas ordens para cada status, duas peças com estoque baixo e ordens com saldo pendente. Para testar o histórico, use o CPF `000.000.000-01`.
+
+Execute o programa a partir da raiz do projeto para carregar esses dados. O programa salva as alterações na própria pasta `data`.
+
+As consultas de atraso e prazo próximo usam a data do computador. De 14 a 20/12/2026, os prazos de [orders.csv](data/orders.csv) dão pelo menos dois resultados em cada uma dessas consultas.
+
 ## Diagrama de classes
 
 ![Diagrama de classes](docs/class-diagram.png)

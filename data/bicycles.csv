@@ -1,0 +1,4 @@
+frame_number;brand;model;color;year;customer_cpf
+DEMO-001;Velo Demo;Urbana 700;Azul;2023;000.000.000-01
+DEMO-002;Velo Demo;Trilha 29;Preta;2024;000.000.000-02
+DEMO-003;Velo Demo;Passeio 26;Verde;2022;000.000.000-03

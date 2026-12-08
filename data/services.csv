@@ -1,0 +1,14 @@
+order_number;description;labor_cost
+1;Troca da câmara de ar traseira;25.0
+2;Regulagem dos freios;60.0
+2;Instalação do cabo de freio;25.0
+3;Regulagem do câmbio traseiro;70.0
+4;Ajuste do guidão;35.0
+5;Instalação da corrente;45.0
+6;Alinhamento da roda dianteira;55.0
+7;Revisão da transmissão;80.0
+8;Ajuste de freio traseiro;45.0
+9;Instalação das pastilhas;40.0
+10;Instalação do pneu dianteiro;30.0
+11;Teste de frenagem;35.0
+12;Teste da direção;45.0
