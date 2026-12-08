@@ -1,9 +1,13 @@
 package views;
 
+import java.io.Console;
+import java.io.IOException;
+import java.nio.charset.Charset;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.ResolverStyle;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.Scanner;
 
@@ -14,8 +18,9 @@ import interfaces.Calculable;
 import models.Bicycle;
 import models.Customer;
 import models.Mechanic;
-import models.Part;
 import models.PartStock;
+import models.Payment;
+import models.PaymentMethod;
 import models.Service;
 import models.ServiceOrder;
 import models.ServiceStatus;
@@ -24,7 +29,7 @@ import persistence.FileManager;
 
 public class MenuView {
 
-    private static Scanner scanner = new Scanner(System.in);
+    private static Scanner scanner = new Scanner(System.in, consoleCharset());
     private static DateTimeFormatter BRAZILIAN_DATE =
             DateTimeFormatter.ofPattern("dd/MM/uuuu", Locale.forLanguageTag("pt-BR"))
                     .withResolverStyle(ResolverStyle.STRICT);
@@ -34,6 +39,11 @@ public class MenuView {
     private static ArrayList<Bicycle> bicycles;
     private static ArrayList<ServiceOrder> serviceOrders;
     private static ArrayList<PartStock> stock;
+
+    private static Charset consoleCharset() {
+        Console console = System.console();
+        return console == null ? Charset.defaultCharset() : console.charset();
+    }
 
     public static void start(FileManager manager) {
         fileManager = manager;
@@ -86,7 +96,10 @@ public class MenuView {
                         saveData();
                         break;
                     case 0:
-                        saveData();
+                        if (!saveData() && !confirmExitWithoutSaving()) {
+                            option = -1;
+                            break;
+                        }
                         System.out.println("Sistema encerrado.");
                         break;
                     default:
@@ -100,6 +113,10 @@ public class MenuView {
         } while (option != 0);
     }
 
+    private static boolean confirmExitWithoutSaving() {
+        return readText("Sair mesmo assim e perder as alteracoes? (s/n): ").equalsIgnoreCase("s");
+    }
+
     private static void displayMenu() {
         System.out.println("\n=== Oficina Pedal Certo ===");
         System.out.println("1. Cadastrar cliente");
@@ -111,7 +128,7 @@ public class MenuView {
         System.out.println("7. Listar bicicletas");
         System.out.println("8. Listar ordens de servico");
         System.out.println("9. Cadastrar pecas / entrada no estoque");
-        System.out.println("10. Atualizar ordem (status, prazo ou pecas)");
+        System.out.println("10. Atualizar ordem (status, prazo, pecas ou pagamento)");
         System.out.println("11. Buscas e relatorios");
         System.out.println("12. Salvar dados");
         System.out.println("0. Salvar e sair");
@@ -120,27 +137,29 @@ public class MenuView {
     private static void registerCustomer() {
         System.out.println("\n--- Cadastro de cliente ---");
         String cpf = readText("CPF: ");
-        Customer existing = findCustomerByCpf(cpf);
+        Customer existing = fileManager.findCustomerByCpf(cpf);
         if (existing != null) {
             System.out.println("Cliente ja cadastrado; sera utilizado o registro existente: " + existing.getName());
             return;
         }
         customers.add(new Customer(readText("Nome: "), readText("Telefone: "), cpf,
                 readText("Endereco: ")));
-        saveData();
-        System.out.println("Cliente cadastrado.");
+        if (saveData()) {
+            System.out.println("Cliente cadastrado.");
+        }
     }
 
     private static void registerMechanic() {
         System.out.println("\n--- Cadastro de mecanico ---");
         String badge = readText("Matricula: ");
-        if (findMechanicByBadge(badge) != null) {
+        if (fileManager.findMechanicByBadge(badge) != null) {
             throw new DuplicateRegistrationException("Ja existe um mecanico com essa matricula.");
         }
         mechanics.add(new Mechanic(readText("Nome: "), readText("Telefone: "), badge,
                 readNonNegativeDouble("Salario: ")));
-        saveData();
-        System.out.println("Mecanico cadastrado.");
+        if (saveData()) {
+            System.out.println("Mecanico cadastrado.");
+        }
     }
 
     private static void registerBicycle() {
@@ -151,7 +170,7 @@ public class MenuView {
 
         System.out.println("\n--- Cadastro de bicicleta ---");
         String frameNumber = readText("Numero de serie/quadro: ");
-        if (findBicycleByFrame(frameNumber) != null) {
+        if (fileManager.findBicycleByFrame(frameNumber) != null) {
             throw new DuplicateRegistrationException("Ja existe uma bicicleta com esse numero de quadro.");
         }
         String brand = readText("Marca: ");
@@ -160,8 +179,9 @@ public class MenuView {
         int year = readInteger("Ano: ");
         Customer customer = selectCustomer();
         bicycles.add(new Bicycle(frameNumber, brand, model, color, year, customer));
-        saveData();
-        System.out.println("Bicicleta cadastrada.");
+        if (saveData()) {
+            System.out.println("Bicicleta cadastrada.");
+        }
     }
 
     private static void openServiceOrder() {
@@ -200,8 +220,9 @@ public class MenuView {
 
         serviceOrders.add(order);
         bicycle.getServiceHistory().addServiceOrder(order);
-        saveData();
-        System.out.println("Ordem de servico " + orderNumber + " aberta.");
+        if (saveData()) {
+            System.out.println("Ordem de servico " + orderNumber + " aberta.");
+        }
     }
 
     private static Mechanic assignMechanic(Bicycle bicycle) {
@@ -218,20 +239,13 @@ public class MenuView {
     }
 
     private static boolean isMechanicAvailable(Mechanic mechanic) {
-        for (ServiceOrder order : serviceOrders) {
-            if (order.getMechanic() == mechanic
-                    && order.getStatus() != ServiceStatus.COMPLETED
-                    && order.getStatus() != ServiceStatus.WAITING_FOR_PICKUP) {
-                return false;
-            }
-        }
-        return true;
+        return !ServiceOrder.isMechanicBusy(mechanic, serviceOrders);
     }
 
     private static void manageStock() {
         System.out.println("\n--- Cadastro / entrada de pecas ---");
         String description = readText("Descricao da peca: ");
-        PartStock item = findStockItem(description);
+        PartStock item = fileManager.findStockItem(description);
         if (item == null) {
             double price = readNonNegativeDouble("Preco unitario: ");
             int quantity = readPositiveInteger("Quantidade inicial: ");
@@ -244,8 +258,9 @@ public class MenuView {
             System.out.println("Estoque atual: " + item.getAvailableQuantity());
             item.addStock(readPositiveInteger("Quantidade de entrada: "));
         }
-        saveData();
-        System.out.println("Estoque atualizado.");
+        if (saveData()) {
+            System.out.println("Estoque atualizado.");
+        }
     }
 
     private static void manageServiceOrder() {
@@ -254,10 +269,15 @@ public class MenuView {
             return;
         }
         listServiceOrders(serviceOrders);
-        ServiceOrder order = serviceOrders.get(readIndex("Numero da ordem na lista: ", serviceOrders.size()));
+        ServiceOrder order = fileManager.findServiceOrder(readInteger("Numero da OS: "));
+        if (order == null) {
+            System.out.println("Ordem nao encontrada.");
+            return;
+        }
         System.out.println("1. Atualizar status");
         System.out.println("2. Alterar prazo");
         System.out.println("3. Utilizar peca do estoque");
+        System.out.println("4. Registrar pagamento");
         int option = readInteger("Escolha uma opcao: ");
         switch (option) {
             case 1:
@@ -265,7 +285,7 @@ public class MenuView {
                 for (int i = 0; i < statuses.length; i++) {
                     System.out.println((i + 1) + ". " + statuses[i]);
                 }
-                order.updateStatus(statuses[readIndex("Novo status: ", statuses.length)]);
+                order.updateStatus(statuses[readIndex("Novo status: ", statuses.length)], serviceOrders);
                 break;
             case 2:
                 LocalDate deadline = readDate("Novo prazo (dd/mm/aaaa): ", LocalDate.now());
@@ -278,15 +298,25 @@ public class MenuView {
                 }
                 listStock();
                 PartStock selectedPart = stock.get(readIndex("Peca na lista: ", stock.size()));
-                Part part = selectedPart.withdraw(readPositiveInteger("Quantidade utilizada: "));
-                order.addPart(part);
+                order.usePart(selectedPart, readPositiveInteger("Quantidade utilizada: "));
+                break;
+            case 4:
+                System.out.println("Saldo: R$ " + String.format("%.2f", order.getRemainingBalance()));
+                PaymentMethod[] methods = PaymentMethod.values();
+                for (int i = 0; i < methods.length; i++) {
+                    System.out.println((i + 1) + ". " + methods[i]);
+                }
+                PaymentMethod method = methods[readIndex("Forma de pagamento: ", methods.length)];
+                order.addPayment(new Payment(readNonNegativeDouble("Valor: "), method));
                 break;
             default:
                 System.out.println("Opcao invalida.");
                 return;
         }
-        saveData();
-        System.out.println("Ordem atualizada. Total: R$ " + String.format("%.2f", order.calculateTotal()));
+        if (saveData()) {
+            System.out.println("Ordem atualizada. Total: R$ " + String.format("%.2f", order.calculateTotal())
+                    + " | Saldo: R$ " + String.format("%.2f", order.getRemainingBalance()));
+        }
     }
 
     private static void displayReports() {
@@ -298,7 +328,7 @@ public class MenuView {
         System.out.println("5. Pecas com estoque baixo (ate 2 unidades)");
         System.out.println("6. Ordens aguardando retirada");
         System.out.println("7. Saldo pendente das ordens");
-        System.out.println("8. Resumo financeiro de ordens e estoque");
+        System.out.println("8. Resumo financeiro (ordens e estoque separados)");
         int option = readInteger("Escolha uma consulta: ");
         switch (option) {
             case 1:
@@ -335,7 +365,7 @@ public class MenuView {
     }
 
     private static void showCustomerHistory(String cpf) {
-        Customer customer = findCustomerByCpf(cpf);
+        Customer customer = fileManager.findCustomerByCpf(cpf);
         if (customer == null) {
             System.out.println("Cliente nao encontrado.");
             return;
@@ -373,7 +403,7 @@ public class MenuView {
     private static ArrayList<ServiceOrder> getOverdueOrders() {
         ArrayList<ServiceOrder> result = new ArrayList<>();
         for (ServiceOrder order : serviceOrders) {
-            if (order.getStatus() != ServiceStatus.COMPLETED
+            if (order.getStatus().isActive()
                     && order.getEstimatedDeliveryDate().isBefore(LocalDate.now())) {
                 result.add(order);
             }
@@ -386,7 +416,7 @@ public class MenuView {
         LocalDate today = LocalDate.now();
         LocalDate limitDate = today.plusDays(3);
         for (ServiceOrder order : serviceOrders) {
-            if (order.getStatus() == ServiceStatus.COMPLETED) {
+            if (!order.getStatus().isActive()) {
                 continue;
             }
             LocalDate deliveryDate = order.getEstimatedDeliveryDate();
@@ -428,16 +458,16 @@ public class MenuView {
     }
 
     private static void showCalculableSummary() {
-        ArrayList<Calculable> calculations = new ArrayList<>();
-        calculations.addAll(serviceOrders);
-        calculations.addAll(stock);
+        System.out.println("Total das ordens de servico: R$ " + String.format("%.2f", sumTotals(serviceOrders)));
+        System.out.println("Valor parado em estoque: R$ " + String.format("%.2f", sumTotals(stock)));
+    }
+
+    private static double sumTotals(List<? extends Calculable> items) {
         double total = 0;
-        for (Calculable item : calculations) {
-            double value = item.calculateTotal();
-            System.out.println(item.getClass().getSimpleName() + ": R$ " + String.format("%.2f", value));
-            total += value;
+        for (Calculable item : items) {
+            total += item.calculateTotal();
         }
-        System.out.println("Total de ordens e estoque: R$ " + String.format("%.2f", total));
+        return total;
     }
 
     private static Customer selectCustomer() {
@@ -517,49 +547,15 @@ public class MenuView {
         }
     }
 
-    private static Customer findCustomerByCpf(String cpf) {
-        String normalizedCpf = normalize(cpf);
-        for (Customer customer : customers) {
-            if (normalize(customer.getCpf()).equals(normalizedCpf)) {
-                return customer;
-            }
+    private static boolean saveData() {
+        try {
+            fileManager.saveData();
+            return true;
+        } catch (IOException error) {
+            System.out.println("ERRO: os dados NAO foram salvos (" + error.getMessage()
+                    + "). Use a opcao 12 para tentar de novo.");
+            return false;
         }
-        return null;
-    }
-
-    private static Mechanic findMechanicByBadge(String badge) {
-        for (Mechanic mechanic : mechanics) {
-            if (mechanic.getBadge().equalsIgnoreCase(badge.trim())) {
-                return mechanic;
-            }
-        }
-        return null;
-    }
-
-    private static Bicycle findBicycleByFrame(String frameNumber) {
-        for (Bicycle bicycle : bicycles) {
-            if (bicycle.getFrameNumber().equalsIgnoreCase(frameNumber.trim())) {
-                return bicycle;
-            }
-        }
-        return null;
-    }
-
-    private static PartStock findStockItem(String description) {
-        for (PartStock item : stock) {
-            if (item.getDescription().equalsIgnoreCase(description.trim())) {
-                return item;
-            }
-        }
-        return null;
-    }
-
-    private static String normalize(String value) {
-        return value.replaceAll("[^0-9A-Za-z]", "").toLowerCase();
-    }
-
-    private static void saveData() {
-        fileManager.saveData();
     }
 
     private static String readText(String message) {

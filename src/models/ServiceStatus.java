@@ -14,6 +14,10 @@ public enum ServiceStatus {
         this.portugueseLabel = portugueseLabel;
     }
 
+    public boolean isActive() {
+        return this != WAITING_FOR_PICKUP && this != COMPLETED;
+    }
+
     @Override
     public String toString() {
         return portugueseLabel;

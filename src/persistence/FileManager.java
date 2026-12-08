@@ -4,7 +4,10 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -14,6 +17,8 @@ import models.Customer;
 import models.Mechanic;
 import models.Part;
 import models.PartStock;
+import models.Payment;
+import models.PaymentMethod;
 import models.Service;
 import models.ServiceOrder;
 import models.ServiceStatus;
@@ -21,7 +26,15 @@ import models.Supplier;
 
 public class FileManager {
 
+    private static final String[] REQUIRED_FILES = {
+            "customers.csv", "mechanics.csv", "bicycles.csv", "stock.csv",
+            "orders.csv", "services.csv", "parts.csv"
+    };
+    private static final String PAYMENTS_FILE = "payments.csv";
+    private static final String TEMPORARY_SUFFIX = ".tmp";
+
     private Path dataDirectory = Path.of("data");
+    private boolean hasRejectedData;
     private ArrayList<Customer> customers = new ArrayList<>();
     private ArrayList<Mechanic> mechanics = new ArrayList<>();
     private ArrayList<Bicycle> bicycles = new ArrayList<>();
@@ -37,83 +50,120 @@ public class FileManager {
         loadServiceOrders();
         loadServices();
         loadParts();
+        loadPayments();
+        if (hasRejectedData) {
+            backUpDataFiles();
+        }
     }
 
-    public void saveData() {
-        try {
-            Files.createDirectories(dataDirectory);
+    public void saveData() throws IOException {
+        Files.createDirectories(dataDirectory);
+        ArrayList<String> fileNames = new ArrayList<>();
 
-            ArrayList<String> lines = new ArrayList<>();
-            lines.add("cpf;nome;telefone;endereco");
-            for (Customer customer : customers) {
-                lines.add(String.join(";", customer.getCpf(), customer.getName(),
-                        customer.getPhone(), customer.getAddress()));
-            }
-            Files.write(dataDirectory.resolve("customers.csv"), lines, StandardCharsets.UTF_8);
-
-            lines = new ArrayList<>();
-            lines.add("matricula;nome;telefone;salario");
-            for (Mechanic mechanic : mechanics) {
-                lines.add(String.join(";", mechanic.getBadge(), mechanic.getName(),
-                        mechanic.getPhone(), Double.toString(mechanic.getSalary())));
-            }
-            Files.write(dataDirectory.resolve("mechanics.csv"), lines, StandardCharsets.UTF_8);
-
-            lines = new ArrayList<>();
-            lines.add("quadro;marca;modelo;cor;ano;cpf_cliente");
-            for (Bicycle bicycle : bicycles) {
-                lines.add(String.join(";", bicycle.getFrameNumber(), bicycle.getBrand(),
-                        bicycle.getModel(), bicycle.getColor(), Integer.toString(bicycle.getYear()),
-                        bicycle.getCustomer().getCpf()));
-            }
-            Files.write(dataDirectory.resolve("bicycles.csv"), lines, StandardCharsets.UTF_8);
-
-            lines = new ArrayList<>();
-            lines.add("descricao;preco;quantidade;fornecedor;cnpj;telefone;email");
-            for (PartStock item : stock) {
-                Supplier supplier = item.getSupplier();
-                lines.add(String.join(";", item.getDescription(), Double.toString(item.getUnitPrice()),
-                        Integer.toString(item.getAvailableQuantity()),
-                        supplier == null ? "" : supplier.getName(),
-                        supplier == null ? "" : supplier.getCnpj(),
-                        supplier == null ? "" : supplier.getPhone(),
-                        supplier == null ? "" : supplier.getEmail()));
-            }
-            Files.write(dataDirectory.resolve("stock.csv"), lines, StandardCharsets.UTF_8);
-
-            lines = new ArrayList<>();
-            lines.add("numero;descricao;status;quadro;matricula;data_abertura;prazo");
-            for (ServiceOrder order : serviceOrders) {
-                lines.add(String.join(";", Integer.toString(order.getNumber()), order.getDescription(),
-                        order.getStatus().name(), order.getBicycle().getFrameNumber(),
-                        order.getMechanic().getBadge(), order.getOpeningDate().toString(),
-                        order.getEstimatedDeliveryDate().toString()));
-            }
-            Files.write(dataDirectory.resolve("orders.csv"), lines, StandardCharsets.UTF_8);
-
-            lines = new ArrayList<>();
-            lines.add("numero_ordem;descricao;mao_de_obra");
-            for (ServiceOrder order : serviceOrders) {
-                for (Service service : order.getServices()) {
-                    lines.add(String.join(";", Integer.toString(order.getNumber()),
-                            service.getDescription(), Double.toString(service.getLaborCost())));
-                }
-            }
-            Files.write(dataDirectory.resolve("services.csv"), lines, StandardCharsets.UTF_8);
-
-            lines = new ArrayList<>();
-            lines.add("numero_ordem;descricao;preco;quantidade");
-            for (ServiceOrder order : serviceOrders) {
-                for (Part part : order.getParts()) {
-                    lines.add(String.join(";", Integer.toString(order.getNumber()),
-                            part.getDescription(), Double.toString(part.getUnitPrice()),
-                            Integer.toString(part.getQuantity())));
-                }
-            }
-            Files.write(dataDirectory.resolve("parts.csv"), lines, StandardCharsets.UTF_8);
-        } catch (IOException error) {
-            System.out.println("Erro ao salvar os dados: " + error.getMessage());
+        ArrayList<String> lines = new ArrayList<>();
+        lines.add("cpf;name;phone;address");
+        for (Customer customer : customers) {
+            lines.add(String.join(";", customer.getCpf(), customer.getName(),
+                    customer.getPhone(), customer.getAddress()));
         }
+        writeTemporaryFile(fileNames, "customers.csv", lines);
+
+        lines = new ArrayList<>();
+        lines.add("badge;name;phone;salary");
+        for (Mechanic mechanic : mechanics) {
+            lines.add(String.join(";", mechanic.getBadge(), mechanic.getName(),
+                    mechanic.getPhone(), Double.toString(mechanic.getSalary())));
+        }
+        writeTemporaryFile(fileNames, "mechanics.csv", lines);
+
+        lines = new ArrayList<>();
+        lines.add("frame_number;brand;model;color;year;customer_cpf");
+        for (Bicycle bicycle : bicycles) {
+            lines.add(String.join(";", bicycle.getFrameNumber(), bicycle.getBrand(),
+                    bicycle.getModel(), bicycle.getColor(), Integer.toString(bicycle.getYear()),
+                    bicycle.getCustomer().getCpf()));
+        }
+        writeTemporaryFile(fileNames, "bicycles.csv", lines);
+
+        lines = new ArrayList<>();
+        lines.add("description;price;quantity;supplier_name;cnpj;phone;email");
+        for (PartStock item : stock) {
+            Supplier supplier = item.getSupplier();
+            lines.add(String.join(";", item.getDescription(), Double.toString(item.getUnitPrice()),
+                    Integer.toString(item.getAvailableQuantity()),
+                    supplier == null ? "" : supplier.getName(),
+                    supplier == null ? "" : supplier.getCnpj(),
+                    supplier == null ? "" : supplier.getPhone(),
+                    supplier == null ? "" : supplier.getEmail()));
+        }
+        writeTemporaryFile(fileNames, "stock.csv", lines);
+
+        lines = new ArrayList<>();
+        lines.add("number;description;status;frame_number;badge;opening_date;due_date");
+        for (ServiceOrder order : serviceOrders) {
+            lines.add(String.join(";", Integer.toString(order.getNumber()), order.getDescription(),
+                    order.getStatus().name(), order.getBicycle().getFrameNumber(),
+                    order.getMechanic().getBadge(), order.getOpeningDate().toString(),
+                    order.getEstimatedDeliveryDate().toString()));
+        }
+        writeTemporaryFile(fileNames, "orders.csv", lines);
+
+        lines = new ArrayList<>();
+        lines.add("order_number;description;labor_cost");
+        for (ServiceOrder order : serviceOrders) {
+            for (Service service : order.getServices()) {
+                lines.add(String.join(";", Integer.toString(order.getNumber()),
+                        service.getDescription(), Double.toString(service.getLaborCost())));
+            }
+        }
+        writeTemporaryFile(fileNames, "services.csv", lines);
+
+        lines = new ArrayList<>();
+        lines.add("order_number;description;price;quantity");
+        for (ServiceOrder order : serviceOrders) {
+            for (Part part : order.getParts()) {
+                lines.add(String.join(";", Integer.toString(order.getNumber()),
+                        part.getDescription(), Double.toString(part.getUnitPrice()),
+                        Integer.toString(part.getQuantity())));
+            }
+        }
+        writeTemporaryFile(fileNames, "parts.csv", lines);
+
+        lines = new ArrayList<>();
+        lines.add("order_number;amount;method;payment_date");
+        for (ServiceOrder order : serviceOrders) {
+            for (Payment payment : order.getPayments()) {
+                lines.add(String.join(";", Integer.toString(order.getNumber()),
+                        Double.toString(payment.getAmount()), payment.getMethod().name(),
+                        payment.getPaymentDate().toString()));
+            }
+        }
+        writeTemporaryFile(fileNames, PAYMENTS_FILE, lines);
+
+        for (String fileName : fileNames) {
+            Files.move(dataDirectory.resolve(fileName + TEMPORARY_SUFFIX), dataDirectory.resolve(fileName),
+                    StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        }
+    }
+
+    private void writeTemporaryFile(List<String> fileNames, String fileName, List<String> lines)
+            throws IOException {
+        Files.write(dataDirectory.resolve(fileName + TEMPORARY_SUFFIX), lines, StandardCharsets.UTF_8);
+        fileNames.add(fileName);
+    }
+
+    private void backUpDataFiles() throws IOException {
+        String timestamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss-SSS"));
+        Path backupDirectory = Files.createDirectories(dataDirectory.resolve("backup-" + timestamp));
+        ArrayList<String> fileNames = new ArrayList<>(List.of(REQUIRED_FILES));
+        fileNames.add(PAYMENTS_FILE);
+        for (String fileName : fileNames) {
+            Path source = dataDirectory.resolve(fileName);
+            if (Files.exists(source)) {
+                Files.copy(source, backupDirectory.resolve(fileName));
+            }
+        }
+        System.out.println("Aviso: ha dados ignorados. Copia dos arquivos originais em " + backupDirectory + ".");
     }
 
     public ArrayList<Customer> getCustomers() {
@@ -137,12 +187,8 @@ public class FileManager {
     }
 
     private void validateDataFiles() throws IOException {
-        String[] fileNames = {
-                "customers.csv", "mechanics.csv", "bicycles.csv", "stock.csv",
-                "orders.csv", "services.csv", "parts.csv"
-        };
         boolean hasFiles = false;
-        for (String fileName : fileNames) {
+        for (String fileName : REQUIRED_FILES) {
             if (Files.exists(dataDirectory.resolve(fileName))) {
                 hasFiles = true;
                 break;
@@ -151,7 +197,7 @@ public class FileManager {
         if (!hasFiles) {
             return;
         }
-        for (String fileName : fileNames) {
+        for (String fileName : REQUIRED_FILES) {
             if (!Files.exists(dataDirectory.resolve(fileName))) {
                 throw new IOException("Arquivo " + fileName + " ausente na pasta data.");
             }
@@ -159,7 +205,7 @@ public class FileManager {
     }
 
     private void loadCustomers() throws IOException {
-        ArrayList<String> lines = readCsvFile("customers.csv", "cpf;nome;telefone;endereco");
+        ArrayList<String> lines = readCsvFile("customers.csv", "cpf;name;phone;address");
         for (int i = 1; i < lines.size(); i++) {
             if (lines.get(i).isBlank()) {
                 continue;
@@ -181,7 +227,7 @@ public class FileManager {
     }
 
     private void loadMechanics() throws IOException {
-        ArrayList<String> lines = readCsvFile("mechanics.csv", "matricula;nome;telefone;salario");
+        ArrayList<String> lines = readCsvFile("mechanics.csv", "badge;name;phone;salary");
         for (int i = 1; i < lines.size(); i++) {
             if (lines.get(i).isBlank()) {
                 continue;
@@ -205,7 +251,7 @@ public class FileManager {
 
     private void loadBicycles() throws IOException {
         ArrayList<String> lines = readCsvFile("bicycles.csv",
-                "quadro;marca;modelo;cor;ano;cpf_cliente");
+                "frame_number;brand;model;color;year;customer_cpf");
         for (int i = 1; i < lines.size(); i++) {
             if (lines.get(i).isBlank()) {
                 continue;
@@ -234,7 +280,7 @@ public class FileManager {
 
     private void loadStock() throws IOException {
         ArrayList<String> lines = readCsvFile("stock.csv",
-                "descricao;preco;quantidade;fornecedor;cnpj;telefone;email");
+                "description;price;quantity;supplier_name;cnpj;phone;email");
         for (int i = 1; i < lines.size(); i++) {
             if (lines.get(i).isBlank()) {
                 continue;
@@ -265,7 +311,7 @@ public class FileManager {
 
     private void loadServiceOrders() throws IOException {
         ArrayList<String> lines = readCsvFile("orders.csv",
-                "numero;descricao;status;quadro;matricula;data_abertura;prazo");
+                "number;description;status;frame_number;badge;opening_date;due_date");
         for (int i = 1; i < lines.size(); i++) {
             if (lines.get(i).isBlank()) {
                 continue;
@@ -302,7 +348,7 @@ public class FileManager {
     }
 
     private void loadServices() throws IOException {
-        ArrayList<String> lines = readCsvFile("services.csv", "numero_ordem;descricao;mao_de_obra");
+        ArrayList<String> lines = readCsvFile("services.csv", "order_number;description;labor_cost");
         for (int i = 1; i < lines.size(); i++) {
             if (lines.get(i).isBlank()) {
                 continue;
@@ -325,7 +371,7 @@ public class FileManager {
     }
 
     private void loadParts() throws IOException {
-        ArrayList<String> lines = readCsvFile("parts.csv", "numero_ordem;descricao;preco;quantidade");
+        ArrayList<String> lines = readCsvFile("parts.csv", "order_number;description;price;quantity");
         for (int i = 1; i < lines.size(); i++) {
             if (lines.get(i).isBlank()) {
                 continue;
@@ -348,6 +394,32 @@ public class FileManager {
         }
     }
 
+    private void loadPayments() throws IOException {
+        ArrayList<String> lines = readCsvFile(PAYMENTS_FILE, "order_number;amount;method;payment_date");
+        for (int i = 1; i < lines.size(); i++) {
+            if (lines.get(i).isBlank()) {
+                continue;
+            }
+            String[] fields = splitCsvLine(lines.get(i), PAYMENTS_FILE, i + 1, 4);
+            if (fields == null) {
+                continue;
+            }
+            try {
+                ServiceOrder order = findServiceOrder(Integer.parseInt(fields[0]));
+                if (order == null) {
+                    warnInvalidLine(PAYMENTS_FILE, i + 1, "ordem referenciada nao encontrada");
+                    continue;
+                }
+                order.addPayment(new Payment(Double.parseDouble(fields[1]),
+                        PaymentMethod.valueOf(fields[2]), LocalDate.parse(fields[3])));
+            } catch (java.time.format.DateTimeParseException error) {
+                warnInvalidLine(PAYMENTS_FILE, i + 1, "data invalida no formato AAAA-MM-DD");
+            } catch (BusinessRuleException | IllegalArgumentException error) {
+                warnInvalidLine(PAYMENTS_FILE, i + 1, error.getMessage());
+            }
+        }
+    }
+
     private ArrayList<String> readCsvFile(String fileName, String header) throws IOException {
         Path file = dataDirectory.resolve(fileName);
         if (!Files.exists(file)) {
@@ -356,6 +428,7 @@ public class FileManager {
         List<String> fileLines = Files.readAllLines(file, StandardCharsets.UTF_8);
         if (fileLines.isEmpty()) {
             System.out.println("Aviso: arquivo " + fileName + " esta vazio.");
+            hasRejectedData = true;
             return new ArrayList<>();
         }
         if (!fileLines.get(0).equals(header)) {
@@ -374,11 +447,12 @@ public class FileManager {
     }
 
     private void warnInvalidLine(String fileName, int lineNumber, String reason) {
+        hasRejectedData = true;
         System.out.println("Aviso: " + fileName + ", linha " + lineNumber
                 + " ignorada (" + reason + ").");
     }
 
-    private Customer findCustomerByCpf(String cpf) {
+    public Customer findCustomerByCpf(String cpf) {
         String normalizedCpf = normalize(cpf);
         for (Customer customer : customers) {
             if (normalize(customer.getCpf()).equals(normalizedCpf)) {
@@ -388,7 +462,7 @@ public class FileManager {
         return null;
     }
 
-    private Mechanic findMechanicByBadge(String badge) {
+    public Mechanic findMechanicByBadge(String badge) {
         for (Mechanic mechanic : mechanics) {
             if (mechanic.getBadge().equalsIgnoreCase(badge.trim())) {
                 return mechanic;
@@ -397,7 +471,7 @@ public class FileManager {
         return null;
     }
 
-    private Bicycle findBicycleByFrame(String frameNumber) {
+    public Bicycle findBicycleByFrame(String frameNumber) {
         for (Bicycle bicycle : bicycles) {
             if (bicycle.getFrameNumber().equalsIgnoreCase(frameNumber.trim())) {
                 return bicycle;
@@ -406,7 +480,7 @@ public class FileManager {
         return null;
     }
 
-    private PartStock findStockItem(String description) {
+    public PartStock findStockItem(String description) {
         for (PartStock item : stock) {
             if (item.getDescription().equalsIgnoreCase(description.trim())) {
                 return item;
@@ -415,7 +489,7 @@ public class FileManager {
         return null;
     }
 
-    private ServiceOrder findServiceOrder(int number) {
+    public ServiceOrder findServiceOrder(int number) {
         for (ServiceOrder order : serviceOrders) {
             if (order.getNumber() == number) {
                 return order;

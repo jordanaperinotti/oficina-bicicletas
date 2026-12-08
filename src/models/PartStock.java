@@ -43,6 +43,10 @@ public class PartStock implements Calculable {
         return quantity > 0 && quantity <= availableQuantity;
     }
 
+    /**
+     * Removes the given quantity from stock and returns it as a Part
+     * line item, ready to be added to a service order.
+     */
     public Part withdraw(int quantity) {
         if (quantity <= 0) {
             throw new IllegalArgumentException("Quantidade de saida deve ser positiva.");

@@ -48,6 +48,6 @@ O `main` cria o `FileManager` e carrega os dados antes de iniciar o menu. O `Men
 - Consultas por histórico do cliente, status, atrasos, prazos próximos, estoque baixo, ordens aguardando retirada e saldos pendentes.
 - Exceções de regra de negócio tratadas no menu para que erros como falta de estoque ou de mecânico não encerrem o programa.
 - CSVs separados para clientes, mecânicos, bicicletas, estoque, ordens e itens de serviço/peças. As ordens são reabertas ligadas às mesmas bicicletas e mecânicos após o carregamento.
-- A leitura confere cabeçalhos, quantidade de campos, tipos, identificadores repetidos e referências; ignora linhas inválidas com aviso, sem deixar relações apontarem para registros inexistentes. O ponto e vírgula separa colunas, então não pode ser usado dentro dos campos digitados.
+- A leitura confere cabeçalhos, quantidade de campos, tipos, identificadores repetidos e referências; ignora linhas inválidas com aviso, sem deixar relações apontarem para registros inexistentes. Quando algo é ignorado, os arquivos originais são copiados para `data/backup-<data e hora>`. O ponto e vírgula separa colunas, então não pode ser usado dentro dos campos digitados.
 
-Pagamentos e agendamentos possuem modelos, mas ainda não têm operações no menu.
+Pagamentos são registrados em "Atualizar ordem" e gravados em `payments.csv`. Agendamentos possuem modelo, mas ainda não têm operação no menu.
