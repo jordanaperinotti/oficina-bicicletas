@@ -12,7 +12,7 @@ Os oito CSVs de [data/](data/) contêm dados fictícios para a apresentação. H
 
 Execute o programa a partir da raiz do projeto para carregar esses dados. O programa salva as alterações na própria pasta `data`.
 
-As consultas de atraso e prazo próximo usam a data do computador. O exemplo foi preparado para 08/12/2026. No dia da apresentação, ajuste a coluna `due_date` de [orders.csv](data/orders.csv) para que as OS 3 e 6 tenham prazos anteriores ao dia e as OS 7 e 8 tenham prazos entre o dia e os três dias seguintes. Mantenha os prazos iguais ou posteriores à data de abertura de cada ordem.
+As consultas de atraso e prazo próximo usam a data do computador. De 14 a 20/12/2026, os prazos de [orders.csv](data/orders.csv) dão pelo menos dois resultados em cada uma dessas consultas.
 
 ## Diagrama de classes
 
