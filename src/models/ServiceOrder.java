@@ -148,6 +148,9 @@ public class ServiceOrder implements Calculable {
         if (this.status == ServiceStatus.COMPLETED && status != ServiceStatus.COMPLETED) {
             throw new InvalidServiceOrderException("Uma ordem finalizada nao pode ser reaberta.");
         }
+        if (status == ServiceStatus.COMPLETED && toCents(getRemainingBalance()) > 0) {
+            throw new InvalidServiceOrderException("Uma ordem com saldo pendente nao pode ser finalizada.");
+        }
         if (!this.status.isActive() && status.isActive() && isMechanicBusy(mechanic, allOrders)) {
             throw new MechanicUnavailableException(
                     "O mecanico " + mechanic.getName() + " ja esta em outra ordem ativa.");

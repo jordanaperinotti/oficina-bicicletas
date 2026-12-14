@@ -52,7 +52,7 @@ As consultas de atraso e prazo próximo usam a data do computador. De 14 a 20/12
 
 - Cadastro e listagem de clientes, mecânicos e bicicletas. CPF, matrícula e número do quadro são usados para evitar duplicidades.
 - Abertura de ordem com prazo inicial de cinco dias e ao menos um serviço; a atribuição prioriza o último mecânico da bicicleta se estiver livre e, caso contrário, seleciona outro mecânico livre.
-- Atualização de status e prazo, baixa de peças do estoque e cálculo de mão de obra mais peças.
+- Atualização de status e prazo, baixa de peças do estoque e cálculo de mão de obra mais peças. Uma ordem só é finalizada quando não há saldo pendente.
 - Consultas por histórico do cliente, status, atrasos, prazos próximos, estoque baixo, ordens aguardando retirada e saldos pendentes.
 - Detalhe de uma ordem (opção 14): descrição, datas, serviços, peças, pagamentos, total pago e saldo.
 - Lista única de pessoas cadastradas, que usa `getRole` de forma polimórfica; contato do fornecedor na consulta de estoque baixo.
