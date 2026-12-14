@@ -23,6 +23,8 @@ javac -encoding UTF-8 -d out-test $(find src test -name '*.java')
 java -cp out-test DomainTests
 ```
 
+Os comandos acima são para bash ou zsh. No PowerShell, troque a lista de arquivos por `(Get-ChildItem -Recurse src,test -Filter *.java).FullName`.
+
 ## Diagrama de classes
 
 ![Diagrama de classes](docs/class-diagram.png)

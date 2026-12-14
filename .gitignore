@@ -9,7 +9,6 @@ out-test/
 *.war
 *.ear
 
-# Backups e temporarios de dados
 data/backup-*/
 *.tmp
 

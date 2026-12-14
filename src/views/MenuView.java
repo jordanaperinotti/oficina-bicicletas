@@ -42,6 +42,7 @@ public class MenuView {
     private static DateTimeFormatter HOUR_AND_MINUTE =
             DateTimeFormatter.ofPattern("HH:mm").withResolverStyle(ResolverStyle.STRICT);
     private static FileManager fileManager;
+    private static boolean hasUnsavedChanges;
     private static ArrayList<Customer> customers;
     private static ArrayList<Mechanic> mechanics;
     private static ArrayList<Bicycle> bicycles;
@@ -305,7 +306,7 @@ public class MenuView {
         }
         Bicycle bicycle = selectBicycle();
         LocalDate date = readDate("Data (dd/mm/aaaa): ", LocalDate.now());
-        LocalDateTime scheduledAt = LocalDateTime.of(date, readTime("Horario (hh:mm): "));
+        LocalDateTime scheduledAt = readFutureDateTime(date);
         for (Appointment existing : appointments) {
             if (existing.getBicycle() == bicycle && existing.getScheduledAt().equals(scheduledAt)) {
                 throw new DuplicateRegistrationException("Essa bicicleta ja esta agendada nesse horario.");
@@ -337,6 +338,16 @@ public class MenuView {
                     + " | " + appointment.getCustomer().getName()
                     + " | " + appointment.getBicycle().getBrand() + " " + appointment.getBicycle().getModel()
                     + " | " + appointment.getNotes());
+        }
+    }
+
+    private static LocalDateTime readFutureDateTime(LocalDate date) {
+        while (true) {
+            LocalDateTime dateTime = LocalDateTime.of(date, readTime("Horario (hh:mm): "));
+            if (!dateTime.isBefore(LocalDateTime.now())) {
+                return dateTime;
+            }
+            System.out.println("Esse horario ja passou.");
         }
     }
 
@@ -578,7 +589,8 @@ public class MenuView {
         }
         for (Part part : order.getParts()) {
             System.out.println("   " + part.getQuantity() + " x " + part.getDescription() + " | "
-                    + formatMoney(part.getUnitPrice()));
+                    + formatMoney(part.getUnitPrice()) + " cada | "
+                    + formatMoney(part.getUnitPrice() * part.getQuantity()));
         }
         System.out.println("Pagamentos:");
         if (order.getPayments().isEmpty()) {
@@ -706,8 +718,10 @@ public class MenuView {
     private static boolean saveData() {
         try {
             fileManager.saveData();
+            hasUnsavedChanges = false;
             return true;
         } catch (IOException error) {
+            hasUnsavedChanges = true;
             System.out.println("ERRO: os dados NAO foram salvos (" + error.getMessage()
                     + "). Use a opcao 12 para tentar de novo.");
             return false;
@@ -718,8 +732,10 @@ public class MenuView {
         while (true) {
             System.out.print(message);
             if (!scanner.hasNextLine()) {
-                System.out.println("\nEntrada encerrada. Sistema finalizado.");
-                System.exit(0);
+                System.out.println(hasUnsavedChanges
+                        ? "\nEntrada encerrada. ATENCAO: ha alteracoes que NAO foram salvas."
+                        : "\nEntrada encerrada. Sistema finalizado.");
+                System.exit(hasUnsavedChanges ? 1 : 0);
             }
             String input = scanner.nextLine().trim();
             if (input.contains(";")) {

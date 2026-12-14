@@ -64,6 +64,7 @@ public class FileManager {
         loadParts();
         loadPayments();
         loadAppointments();
+        warnCompletedOrdersWithBalance();
         if (hasRejectedData) {
             backUpDataFiles();
         }
@@ -442,6 +443,14 @@ public class FileManager {
                 warnInvalidLine(PAYMENTS_FILE, i + 1, "data invalida no formato AAAA-MM-DD");
             } catch (BusinessRuleException | IllegalArgumentException error) {
                 warnInvalidLine(PAYMENTS_FILE, i + 1, error.getMessage());
+            }
+        }
+    }
+
+    private void warnCompletedOrdersWithBalance() {
+        for (ServiceOrder order : serviceOrders) {
+            if (order.getStatus() == ServiceStatus.COMPLETED && order.getRemainingBalance() > 0) {
+                System.out.println("Aviso: OS " + order.getNumber() + " esta finalizada com saldo pendente.");
             }
         }
     }
