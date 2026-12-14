@@ -683,7 +683,7 @@ public class MenuView {
         for (int i = 0; i < bicycles.size(); i++) {
             Bicycle bicycle = bicycles.get(i);
             System.out.println((i + 1) + ". " + bicycle.getBrand() + " " + bicycle.getModel()
-                    + " (" + bicycle.getYear() + ") | Cor: " + bicycle.getColor() + " | Quadro: " + bicycle.getFrameNumber()
+                    + " (" + bicycle.getYear() + ") | Cor: " + (bicycle.getColor().isBlank() ? "nao informada" : bicycle.getColor()) + " | Quadro: " + bicycle.getFrameNumber()
                     + " | Cliente: " + bicycle.getCustomer().getName());
         }
     }
