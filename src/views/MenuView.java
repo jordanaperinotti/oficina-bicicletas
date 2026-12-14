@@ -9,7 +9,6 @@ import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.ResolverStyle;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Scanner;
@@ -326,7 +325,16 @@ public class MenuView {
                 upcoming.add(appointment);
             }
         }
-        upcoming.sort(Comparator.comparing(Appointment::getScheduledAt));
+        for (int i = 0; i < upcoming.size() - 1; i++) {
+            for (int j = i + 1; j < upcoming.size(); j++) {
+                Appointment first = upcoming.get(i);
+                Appointment second = upcoming.get(j);
+                if (second.getScheduledAt().isBefore(first.getScheduledAt())) {
+                    upcoming.set(i, second);
+                    upcoming.set(j, first);
+                }
+            }
+        }
         System.out.println("\n--- Proximos agendamentos (" + upcoming.size() + ") ---");
         if (upcoming.isEmpty()) {
             System.out.println("Nenhum agendamento futuro.");
@@ -483,7 +491,16 @@ public class MenuView {
                 history.addAll(bicycle.getServiceHistory().getServiceOrders());
             }
         }
-        history.sort(Comparator.comparing(ServiceOrder::getOpeningDate).reversed());
+        for (int i = 0; i < history.size() - 1; i++) {
+            for (int j = i + 1; j < history.size(); j++) {
+                ServiceOrder first = history.get(i);
+                ServiceOrder second = history.get(j);
+                if (second.getOpeningDate().isAfter(first.getOpeningDate())) {
+                    history.set(i, second);
+                    history.set(j, first);
+                }
+            }
+        }
         listServiceOrders(history);
     }
 
@@ -552,7 +569,16 @@ public class MenuView {
     private static void listPeople() {
         List<Person> people = new ArrayList<>(customers);
         people.addAll(mechanics);
-        people.sort(Comparator.comparing(Person::getName, String.CASE_INSENSITIVE_ORDER));
+        for (int i = 0; i < people.size() - 1; i++) {
+            for (int j = i + 1; j < people.size(); j++) {
+                Person first = people.get(i);
+                Person second = people.get(j);
+                if (second.getName().compareToIgnoreCase(first.getName()) < 0) {
+                    people.set(i, second);
+                    people.set(j, first);
+                }
+            }
+        }
         System.out.println("\n--- Pessoas cadastradas ---");
         if (people.isEmpty()) {
             System.out.println("Nenhuma pessoa cadastrada.");
@@ -682,8 +708,12 @@ public class MenuView {
         }
         for (int i = 0; i < bicycles.size(); i++) {
             Bicycle bicycle = bicycles.get(i);
+            String color = bicycle.getColor();
+            if (color.isBlank()) {
+                color = "nao informada";
+            }
             System.out.println((i + 1) + ". " + bicycle.getBrand() + " " + bicycle.getModel()
-                    + " (" + bicycle.getYear() + ") | Cor: " + (bicycle.getColor().isBlank() ? "nao informada" : bicycle.getColor()) + " | Quadro: " + bicycle.getFrameNumber()
+                    + " (" + bicycle.getYear() + ") | Cor: " + color + " | Quadro: " + bicycle.getFrameNumber()
                     + " | Cliente: " + bicycle.getCustomer().getName());
         }
     }
@@ -732,10 +762,13 @@ public class MenuView {
         while (true) {
             System.out.print(message);
             if (!scanner.hasNextLine()) {
-                System.out.println(hasUnsavedChanges
-                        ? "\nEntrada encerrada. ATENCAO: ha alteracoes que NAO foram salvas."
-                        : "\nEntrada encerrada. Sistema finalizado.");
-                System.exit(hasUnsavedChanges ? 1 : 0);
+                if (hasUnsavedChanges) {
+                    System.out.println("\nEntrada encerrada. ATENCAO: ha alteracoes que NAO foram salvas.");
+                    System.exit(1);
+                } else {
+                    System.out.println("\nEntrada encerrada. Sistema finalizado.");
+                    System.exit(0);
+                }
             }
             String input = scanner.nextLine().trim();
             if (input.contains(";")) {

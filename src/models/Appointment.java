@@ -25,7 +25,11 @@ public class Appointment {
         }
         this.bicycle = bicycle;
         this.scheduledAt = scheduledAt;
-        this.notes = notes == null ? "" : notes;
+        if (notes == null) {
+            this.notes = "";
+        } else {
+            this.notes = notes;
+        }
     }
 
     public boolean isUpcoming(LocalDateTime reference) {
