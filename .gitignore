@@ -8,6 +8,9 @@ out/
 *.war
 *.ear
 
+data/backup-*/
+*.tmp
+
 # Logs
 *.log
 hs_err_pid*

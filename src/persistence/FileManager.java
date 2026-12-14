@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import exceptions.BusinessRuleException;
+import models.Appointment;
 import models.Bicycle;
 import models.Customer;
 import models.Mechanic;
@@ -31,7 +32,9 @@ public class FileManager {
             "orders.csv", "services.csv", "parts.csv"
     };
     private static final String PAYMENTS_FILE = "payments.csv";
+    private static final String APPOINTMENTS_FILE = "appointments.csv";
     private static final String TEMPORARY_SUFFIX = ".tmp";
+    private static final String BYTE_ORDER_MARK = "\uFEFF";
 
     private Path dataDirectory = Path.of("data");
     private boolean hasRejectedData;
@@ -40,6 +43,7 @@ public class FileManager {
     private ArrayList<Bicycle> bicycles = new ArrayList<>();
     private ArrayList<ServiceOrder> serviceOrders = new ArrayList<>();
     private ArrayList<PartStock> stock = new ArrayList<>();
+    private ArrayList<Appointment> appointments = new ArrayList<>();
 
     public void loadData() throws IOException {
         validateDataFiles();
@@ -51,6 +55,8 @@ public class FileManager {
         loadServices();
         loadParts();
         loadPayments();
+        loadAppointments();
+        warnCompletedOrdersWithBalance();
         if (hasRejectedData) {
             backUpDataFiles();
         }
@@ -140,6 +146,14 @@ public class FileManager {
         }
         writeTemporaryFile(fileNames, PAYMENTS_FILE, lines);
 
+        lines = new ArrayList<>();
+        lines.add("frame_number;scheduled_at;notes");
+        for (Appointment appointment : appointments) {
+            lines.add(String.join(";", appointment.getBicycle().getFrameNumber(),
+                    appointment.getScheduledAt().toString(), appointment.getNotes()));
+        }
+        writeTemporaryFile(fileNames, APPOINTMENTS_FILE, lines);
+
         for (String fileName : fileNames) {
             Files.move(dataDirectory.resolve(fileName + TEMPORARY_SUFFIX), dataDirectory.resolve(fileName),
                     StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
@@ -157,6 +171,7 @@ public class FileManager {
         Path backupDirectory = Files.createDirectories(dataDirectory.resolve("backup-" + timestamp));
         ArrayList<String> fileNames = new ArrayList<>(List.of(REQUIRED_FILES));
         fileNames.add(PAYMENTS_FILE);
+        fileNames.add(APPOINTMENTS_FILE);
         for (String fileName : fileNames) {
             Path source = dataDirectory.resolve(fileName);
             if (Files.exists(source)) {
@@ -180,6 +195,10 @@ public class FileManager {
 
     public ArrayList<ServiceOrder> getServiceOrders() {
         return serviceOrders;
+    }
+
+    public ArrayList<Appointment> getAppointments() {
+        return appointments;
     }
 
     public ArrayList<PartStock> getStock() {
@@ -420,6 +439,39 @@ public class FileManager {
         }
     }
 
+    private void warnCompletedOrdersWithBalance() {
+        for (ServiceOrder order : serviceOrders) {
+            if (order.getStatus() == ServiceStatus.COMPLETED && order.getRemainingBalance() > 0) {
+                System.out.println("Aviso: OS " + order.getNumber() + " esta finalizada com saldo pendente.");
+            }
+        }
+    }
+
+    private void loadAppointments() throws IOException {
+        ArrayList<String> lines = readCsvFile(APPOINTMENTS_FILE, "frame_number;scheduled_at;notes");
+        for (int i = 1; i < lines.size(); i++) {
+            if (lines.get(i).isBlank()) {
+                continue;
+            }
+            String[] fields = splitCsvLine(lines.get(i), APPOINTMENTS_FILE, i + 1, 3);
+            if (fields == null) {
+                continue;
+            }
+            try {
+                Bicycle bicycle = findBicycleByFrame(fields[0]);
+                if (bicycle == null) {
+                    warnInvalidLine(APPOINTMENTS_FILE, i + 1, "bicicleta referenciada nao encontrada");
+                    continue;
+                }
+                appointments.add(Appointment.restore(bicycle, LocalDateTime.parse(fields[1]), fields[2]));
+            } catch (java.time.format.DateTimeParseException error) {
+                warnInvalidLine(APPOINTMENTS_FILE, i + 1, "data e hora invalidas");
+            } catch (IllegalArgumentException error) {
+                warnInvalidLine(APPOINTMENTS_FILE, i + 1, error.getMessage());
+            }
+        }
+    }
+
     private ArrayList<String> readCsvFile(String fileName, String header) throws IOException {
         Path file = dataDirectory.resolve(fileName);
         if (!Files.exists(file)) {
@@ -431,10 +483,14 @@ public class FileManager {
             hasRejectedData = true;
             return new ArrayList<>();
         }
-        if (!fileLines.get(0).equals(header)) {
+        ArrayList<String> lines = new ArrayList<>(fileLines);
+        if (lines.get(0).startsWith(BYTE_ORDER_MARK)) {
+            lines.set(0, lines.get(0).substring(BYTE_ORDER_MARK.length()));
+        }
+        if (!lines.get(0).equals(header)) {
             throw new IOException("Cabecalho invalido no arquivo " + fileName + ".");
         }
-        return new ArrayList<>(fileLines);
+        return lines;
     }
 
     private String[] splitCsvLine(String line, String fileName, int lineNumber, int fieldCount) {

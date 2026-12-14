@@ -87,7 +87,7 @@ public class ServiceOrder implements Calculable {
         }
         if (toCents(payment.getAmount()) > toCents(getRemainingBalance())) {
             throw new InvalidServiceOrderException("Pagamento excede o saldo restante de R$ "
-                    + getRemainingBalance() + ".");
+                    + String.format("%.2f", getRemainingBalance()) + ".");
         }
         payments.add(payment);
     }
@@ -147,6 +147,9 @@ public class ServiceOrder implements Calculable {
         }
         if (this.status == ServiceStatus.COMPLETED && status != ServiceStatus.COMPLETED) {
             throw new InvalidServiceOrderException("Uma ordem finalizada nao pode ser reaberta.");
+        }
+        if (status == ServiceStatus.COMPLETED && toCents(getRemainingBalance()) > 0) {
+            throw new InvalidServiceOrderException("Uma ordem com saldo pendente nao pode ser finalizada.");
         }
         if (!this.status.isActive() && status.isActive() && isMechanicBusy(mechanic, allOrders)) {
             throw new MechanicUnavailableException(

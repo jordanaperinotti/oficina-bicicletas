@@ -4,6 +4,8 @@ import java.io.Console;
 import java.io.IOException;
 import java.nio.charset.Charset;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.ResolverStyle;
 import java.util.ArrayList;
@@ -15,12 +17,15 @@ import exceptions.BusinessRuleException;
 import exceptions.DuplicateRegistrationException;
 import exceptions.MechanicUnavailableException;
 import interfaces.Calculable;
+import models.Appointment;
 import models.Bicycle;
 import models.Customer;
 import models.Mechanic;
+import models.Part;
 import models.PartStock;
 import models.Payment;
 import models.PaymentMethod;
+import models.Person;
 import models.Service;
 import models.ServiceOrder;
 import models.ServiceStatus;
@@ -33,12 +38,16 @@ public class MenuView {
     private static DateTimeFormatter BRAZILIAN_DATE =
             DateTimeFormatter.ofPattern("dd/MM/uuuu", Locale.forLanguageTag("pt-BR"))
                     .withResolverStyle(ResolverStyle.STRICT);
+    private static DateTimeFormatter HOUR_AND_MINUTE =
+            DateTimeFormatter.ofPattern("HH:mm").withResolverStyle(ResolverStyle.STRICT);
     private static FileManager fileManager;
+    private static boolean hasUnsavedChanges;
     private static ArrayList<Customer> customers;
     private static ArrayList<Mechanic> mechanics;
     private static ArrayList<Bicycle> bicycles;
     private static ArrayList<ServiceOrder> serviceOrders;
     private static ArrayList<PartStock> stock;
+    private static ArrayList<Appointment> appointments;
 
     private static Charset consoleCharset() {
         Console console = System.console();
@@ -52,6 +61,7 @@ public class MenuView {
         bicycles = fileManager.getBicycles();
         serviceOrders = fileManager.getServiceOrders();
         stock = fileManager.getStock();
+        appointments = fileManager.getAppointments();
 
         int option;
         do {
@@ -93,6 +103,12 @@ public class MenuView {
                         displayReports();
                         break;
                     case 12:
+                        manageAppointments();
+                        break;
+                    case 13:
+                        listOrderDetails();
+                        break;
+                    case 14:
                         saveData();
                         break;
                     case 0:
@@ -130,7 +146,9 @@ public class MenuView {
         System.out.println("9. Cadastrar pecas / entrada no estoque");
         System.out.println("10. Atualizar ordem (status, prazo, pecas ou pagamento)");
         System.out.println("11. Buscas e relatorios");
-        System.out.println("12. Salvar dados");
+        System.out.println("12. Agendamentos");
+        System.out.println("13. Detalhes de uma ordem");
+        System.out.println("14. Salvar dados");
         System.out.println("0. Salvar e sair");
     }
 
@@ -203,7 +221,7 @@ public class MenuView {
         ServiceOrder order = new ServiceOrder(orderNumber, description, bicycle, mechanic);
 
         System.out.println("Mecanico atribuido: " + mechanic.getName()
-                + " | Prazo minimo inicial: " + formatDate(order.getEstimatedDeliveryDate()));
+                + " | Prazo previsto: " + formatDate(order.getEstimatedDeliveryDate()));
         System.out.println("Adicione os servicos (descricao vazia para encerrar).");
         while (true) {
             String serviceDescription = readText("Descricao do servico: ");
@@ -263,6 +281,94 @@ public class MenuView {
         }
     }
 
+    private static void manageAppointments() {
+        System.out.println("\n--- Agendamentos ---");
+        System.out.println("1. Agendar atendimento");
+        System.out.println("2. Listar proximos agendamentos");
+        int option = readInteger("Escolha uma opcao: ");
+        switch (option) {
+            case 1:
+                scheduleAppointment();
+                break;
+            case 2:
+                listUpcomingAppointments();
+                break;
+            default:
+                System.out.println("Opcao invalida.");
+        }
+    }
+
+    private static void scheduleAppointment() {
+        if (bicycles.isEmpty()) {
+            System.out.println("Cadastre uma bicicleta antes de agendar.");
+            return;
+        }
+        Bicycle bicycle = selectBicycle();
+        LocalDate date = readDate("Data (dd/mm/aaaa): ", LocalDate.now());
+        LocalDateTime scheduledAt = readFutureDateTime(date);
+        for (Appointment existing : appointments) {
+            if (existing.getBicycle() == bicycle && existing.getScheduledAt().equals(scheduledAt)) {
+                throw new DuplicateRegistrationException("Essa bicicleta ja esta agendada nesse horario.");
+            }
+        }
+        appointments.add(new Appointment(bicycle, scheduledAt, readText("Observacoes: ")));
+        if (saveData()) {
+            System.out.println("Agendamento registrado.");
+        }
+    }
+
+    private static void listUpcomingAppointments() {
+        LocalDateTime now = LocalDateTime.now();
+        List<Appointment> upcoming = new ArrayList<>();
+        for (Appointment appointment : appointments) {
+            if (appointment.isUpcoming(now)) {
+                upcoming.add(appointment);
+            }
+        }
+        for (int i = 0; i < upcoming.size() - 1; i++) {
+            for (int j = i + 1; j < upcoming.size(); j++) {
+                Appointment first = upcoming.get(i);
+                Appointment second = upcoming.get(j);
+                if (second.getScheduledAt().isBefore(first.getScheduledAt())) {
+                    upcoming.set(i, second);
+                    upcoming.set(j, first);
+                }
+            }
+        }
+        System.out.println("\n--- Proximos agendamentos (" + upcoming.size() + ") ---");
+        if (upcoming.isEmpty()) {
+            System.out.println("Nenhum agendamento futuro.");
+            return;
+        }
+        for (Appointment appointment : upcoming) {
+            System.out.println(formatDate(appointment.getScheduledAt().toLocalDate()) + " "
+                    + appointment.getScheduledAt().toLocalTime().format(HOUR_AND_MINUTE)
+                    + " | " + appointment.getCustomer().getName()
+                    + " | " + appointment.getBicycle().getBrand() + " " + appointment.getBicycle().getModel()
+                    + " | " + appointment.getNotes());
+        }
+    }
+
+    private static LocalDateTime readFutureDateTime(LocalDate date) {
+        while (true) {
+            LocalDateTime dateTime = LocalDateTime.of(date, readTime("Horario (hh:mm): "));
+            if (!dateTime.isBefore(LocalDateTime.now())) {
+                return dateTime;
+            }
+            System.out.println("Esse horario ja passou.");
+        }
+    }
+
+    private static LocalTime readTime(String message) {
+        while (true) {
+            try {
+                return LocalTime.parse(readText(message), HOUR_AND_MINUTE);
+            } catch (java.time.format.DateTimeParseException error) {
+                System.out.println("Horario invalido. Use o formato hh:mm.");
+            }
+        }
+    }
+
     private static void manageServiceOrder() {
         if (serviceOrders.isEmpty()) {
             System.out.println("Nao ha ordens de servico.");
@@ -279,17 +385,22 @@ public class MenuView {
         System.out.println("3. Utilizar peca do estoque");
         System.out.println("4. Registrar pagamento");
         int option = readInteger("Escolha uma opcao: ");
+        String changeSummary;
         switch (option) {
             case 1:
+                ServiceStatus previousStatus = order.getStatus();
                 ServiceStatus[] statuses = ServiceStatus.values();
                 for (int i = 0; i < statuses.length; i++) {
                     System.out.println((i + 1) + ". " + statuses[i]);
                 }
                 order.updateStatus(statuses[readIndex("Novo status: ", statuses.length)], serviceOrders);
+                changeSummary = "status alterado de " + previousStatus + " para " + order.getStatus();
                 break;
             case 2:
+                LocalDate previousDeadline = order.getEstimatedDeliveryDate();
                 LocalDate deadline = readDate("Novo prazo (dd/mm/aaaa): ", LocalDate.now());
                 order.updateEstimatedDeliveryDate(deadline);
+                changeSummary = "prazo alterado de " + formatDate(previousDeadline) + " para " + formatDate(deadline);
                 break;
             case 3:
                 if (stock.isEmpty()) {
@@ -298,7 +409,13 @@ public class MenuView {
                 }
                 listStock();
                 PartStock selectedPart = stock.get(readIndex("Peca na lista: ", stock.size()));
-                order.usePart(selectedPart, readPositiveInteger("Quantidade utilizada: "));
+                if (!selectedPart.hasAvailable(1)) {
+                    System.out.println("Peca sem estoque.");
+                    return;
+                }
+                int usedQuantity = readPositiveInteger("Quantidade utilizada: ");
+                order.usePart(selectedPart, usedQuantity);
+                changeSummary = "peca adicionada (" + usedQuantity + " x " + selectedPart.getDescription() + ")";
                 break;
             case 4:
                 System.out.println("Saldo: R$ " + String.format("%.2f", order.getRemainingBalance()));
@@ -307,15 +424,17 @@ public class MenuView {
                     System.out.println((i + 1) + ". " + methods[i]);
                 }
                 PaymentMethod method = methods[readIndex("Forma de pagamento: ", methods.length)];
-                order.addPayment(new Payment(readNonNegativeDouble("Valor: "), method));
+                Payment payment = new Payment(readNonNegativeDouble("Valor: "), method);
+                order.addPayment(payment);
+                changeSummary = "pagamento registrado (" + formatMoney(payment.getAmount()) + " em " + method + ")";
                 break;
             default:
                 System.out.println("Opcao invalida.");
                 return;
         }
         if (saveData()) {
-            System.out.println("Ordem atualizada. Total: R$ " + String.format("%.2f", order.calculateTotal())
-                    + " | Saldo: R$ " + String.format("%.2f", order.getRemainingBalance()));
+            System.out.println("Ordem atualizada: " + changeSummary + ".");
+            listOrderDetails(order);
         }
     }
 
@@ -329,6 +448,7 @@ public class MenuView {
         System.out.println("6. Ordens aguardando retirada");
         System.out.println("7. Saldo pendente das ordens");
         System.out.println("8. Resumo financeiro (ordens e estoque separados)");
+        System.out.println("9. Pessoas cadastradas (clientes e mecanicos)");
         int option = readInteger("Escolha uma consulta: ");
         switch (option) {
             case 1:
@@ -358,6 +478,9 @@ public class MenuView {
                 break;
             case 8:
                 showCalculableSummary();
+                break;
+            case 9:
+                listPeople();
                 break;
             default:
                 System.out.println("Consulta invalida.");
@@ -434,12 +557,95 @@ public class MenuView {
             if (item.getAvailableQuantity() <= 2) {
                 System.out.println(item.getDescription() + " | disponivel: "
                         + item.getAvailableQuantity());
+                printSupplierContact(item.getSupplier());
                 found = true;
             }
         }
         if (!found) {
             System.out.println("Nao ha pecas com estoque baixo.");
         }
+    }
+
+    private static void printSupplierContact(Supplier supplier) {
+        if (supplier == null) {
+            System.out.println("   Fornecedor nao informado.");
+            return;
+        }
+        System.out.println("   Fornecedor: " + supplier.getName() + " | CNPJ: " + supplier.getCnpj()
+                + " | Telefone: " + supplier.getPhone() + " | E-mail: " + supplier.getEmail());
+    }
+
+    private static void listPeople() {
+        List<Person> people = new ArrayList<>(customers);
+        people.addAll(mechanics);
+        for (int i = 0; i < people.size() - 1; i++) {
+            for (int j = i + 1; j < people.size(); j++) {
+                Person first = people.get(i);
+                Person second = people.get(j);
+                if (second.getName().compareToIgnoreCase(first.getName()) < 0) {
+                    people.set(i, second);
+                    people.set(j, first);
+                }
+            }
+        }
+        System.out.println("\n--- Pessoas cadastradas ---");
+        if (people.isEmpty()) {
+            System.out.println("Nenhuma pessoa cadastrada.");
+            return;
+        }
+        for (Person person : people) {
+            System.out.println(person.getRole() + " | " + person.getName() + " | Telefone: " + person.getPhone());
+        }
+    }
+
+    private static void listOrderDetails() {
+        if (serviceOrders.isEmpty()) {
+            System.out.println("Nao ha ordens de servico.");
+            return;
+        }
+        listServiceOrders(serviceOrders);
+        ServiceOrder order = fileManager.findServiceOrder(readInteger("Numero da OS: "));
+        if (order == null) {
+            System.out.println("Ordem nao encontrada.");
+            return;
+        }
+        listOrderDetails(order);
+    }
+
+    private static void listOrderDetails(ServiceOrder order) {
+        System.out.println("\n--- OS " + order.getNumber() + " | " + order.getStatus() + " ---");
+        System.out.println("Descricao: " + order.getDescription());
+        System.out.println("Aberta em: " + formatDate(order.getOpeningDate())
+                + " | Prazo: " + formatDate(order.getEstimatedDeliveryDate()));
+        System.out.println("Servicos:");
+        for (Service service : order.getServices()) {
+            System.out.println("   " + service.getDescription() + " | "
+                    + formatMoney(service.getLaborCost()));
+        }
+        System.out.println("Pecas:");
+        if (order.getParts().isEmpty()) {
+            System.out.println("   Nenhuma peca utilizada.");
+        }
+        for (Part part : order.getParts()) {
+            System.out.println("   " + part.getQuantity() + " x " + part.getDescription() + " | "
+                    + formatMoney(part.getUnitPrice()) + " cada | "
+                    + formatMoney(part.getUnitPrice() * part.getQuantity()));
+        }
+        System.out.println("Pagamentos:");
+        if (order.getPayments().isEmpty()) {
+            System.out.println("   Nenhum pagamento registrado.");
+        }
+        for (Payment payment : order.getPayments()) {
+            System.out.println("   " + formatDate(payment.getPaymentDate()) + " | " + payment.getMethod()
+                    + " | " + formatMoney(payment.getAmount()));
+        }
+        System.out.println("Total: " + formatMoney(order.calculateTotal())
+                + " | Pago: " + formatMoney(order.getAmountPaid())
+                + " | Saldo: " + formatMoney(order.getRemainingBalance()));
+    }
+
+    private static String formatMoney(double amount) {
+        return "R$ " + String.format("%.2f", amount);
     }
 
     private static void listOutstandingBalances() {
@@ -502,6 +708,7 @@ public class MenuView {
         for (int i = 0; i < mechanics.size(); i++) {
             Mechanic mechanic = mechanics.get(i);
             System.out.println((i + 1) + ". " + mechanic.getName() + " | Matricula: " + mechanic.getBadge()
+                    + " | Salario: " + formatMoney(mechanic.getSalary())
                     + " | " + (isMechanicAvailable(mechanic) ? "Livre" : "Ocupado"));
         }
     }
@@ -514,8 +721,12 @@ public class MenuView {
         }
         for (int i = 0; i < bicycles.size(); i++) {
             Bicycle bicycle = bicycles.get(i);
+            String color = bicycle.getColor();
+            if (color.isBlank()) {
+                color = "nao informada";
+            }
             System.out.println((i + 1) + ". " + bicycle.getBrand() + " " + bicycle.getModel()
-                    + " (" + bicycle.getYear() + ") | Quadro: " + bicycle.getFrameNumber()
+                    + " (" + bicycle.getYear() + ") | Cor: " + color + " | Quadro: " + bicycle.getFrameNumber()
                     + " | Cliente: " + bicycle.getCustomer().getName());
         }
     }
@@ -550,10 +761,12 @@ public class MenuView {
     private static boolean saveData() {
         try {
             fileManager.saveData();
+            hasUnsavedChanges = false;
             return true;
         } catch (IOException error) {
+            hasUnsavedChanges = true;
             System.out.println("ERRO: os dados NAO foram salvos (" + error.getMessage()
-                    + "). Use a opcao 12 para tentar de novo.");
+                    + "). Use a opcao 14 para tentar de novo.");
             return false;
         }
     }
@@ -561,6 +774,15 @@ public class MenuView {
     private static String readText(String message) {
         while (true) {
             System.out.print(message);
+            if (!scanner.hasNextLine()) {
+                if (hasUnsavedChanges) {
+                    System.out.println("\nEntrada encerrada. ATENCAO: ha alteracoes que NAO foram salvas.");
+                    System.exit(1);
+                } else {
+                    System.out.println("\nEntrada encerrada. Sistema finalizado.");
+                    System.exit(0);
+                }
+            }
             String input = scanner.nextLine().trim();
             if (input.contains(";")) {
                 System.out.println("Use outro caractere: o ponto e virgula separa as colunas do CSV.");
@@ -623,7 +845,7 @@ public class MenuView {
             try {
                 LocalDate date = LocalDate.parse(input, BRAZILIAN_DATE);
                 if (date.isBefore(earliestDate)) {
-                    System.out.println("O prazo nao pode ser anterior a "
+                    System.out.println("A data nao pode ser anterior a "
                             + formatDate(earliestDate) + ".");
                     continue;
                 }
