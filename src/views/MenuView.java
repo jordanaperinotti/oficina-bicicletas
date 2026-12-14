@@ -103,13 +103,13 @@ public class MenuView {
                         displayReports();
                         break;
                     case 12:
-                        saveData();
-                        break;
-                    case 13:
                         manageAppointments();
                         break;
+                    case 13:
+                        listOrderDetails();
+                        break;
                     case 14:
-                        showOrderDetails();
+                        saveData();
                         break;
                     case 0:
                         if (!saveData() && !confirmExitWithoutSaving()) {
@@ -146,9 +146,9 @@ public class MenuView {
         System.out.println("9. Cadastrar pecas / entrada no estoque");
         System.out.println("10. Atualizar ordem (status, prazo, pecas ou pagamento)");
         System.out.println("11. Buscas e relatorios");
-        System.out.println("12. Salvar dados");
-        System.out.println("13. Agendamentos");
-        System.out.println("14. Detalhes de uma ordem");
+        System.out.println("12. Agendamentos");
+        System.out.println("13. Detalhes de uma ordem");
+        System.out.println("14. Salvar dados");
         System.out.println("0. Salvar e sair");
     }
 
@@ -434,7 +434,7 @@ public class MenuView {
         }
         if (saveData()) {
             System.out.println("Ordem atualizada: " + changeSummary + ".");
-            printOrderDetails(order);
+            listOrderDetails(order);
         }
     }
 
@@ -598,7 +598,7 @@ public class MenuView {
         }
     }
 
-    private static void showOrderDetails() {
+    private static void listOrderDetails() {
         if (serviceOrders.isEmpty()) {
             System.out.println("Nao ha ordens de servico.");
             return;
@@ -609,10 +609,10 @@ public class MenuView {
             System.out.println("Ordem nao encontrada.");
             return;
         }
-        printOrderDetails(order);
+        listOrderDetails(order);
     }
 
-    private static void printOrderDetails(ServiceOrder order) {
+    private static void listOrderDetails(ServiceOrder order) {
         System.out.println("\n--- OS " + order.getNumber() + " | " + order.getStatus() + " ---");
         System.out.println("Descricao: " + order.getDescription());
         System.out.println("Aberta em: " + formatDate(order.getOpeningDate())
@@ -766,7 +766,7 @@ public class MenuView {
         } catch (IOException error) {
             hasUnsavedChanges = true;
             System.out.println("ERRO: os dados NAO foram salvos (" + error.getMessage()
-                    + "). Use a opcao 12 para tentar de novo.");
+                    + "). Use a opcao 14 para tentar de novo.");
             return false;
         }
     }
