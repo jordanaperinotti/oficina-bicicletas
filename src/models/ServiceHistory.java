@@ -26,10 +26,6 @@ public class ServiceHistory {
         return serviceOrders.get(serviceOrders.size() - 1).getMechanic();
     }
 
-    public Bicycle getBicycle() {
-        return bicycle;
-    }
-
     public ArrayList<ServiceOrder> getServiceOrders() {
         return new ArrayList<>(serviceOrders);
     }

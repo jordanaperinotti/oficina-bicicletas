@@ -87,7 +87,7 @@ public class ServiceOrder implements Calculable {
         }
         if (toCents(payment.getAmount()) > toCents(getRemainingBalance())) {
             throw new InvalidServiceOrderException("Pagamento excede o saldo restante de R$ "
-                    + getRemainingBalance() + ".");
+                    + String.format("%.2f", getRemainingBalance()) + ".");
         }
         payments.add(payment);
     }

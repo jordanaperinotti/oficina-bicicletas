@@ -222,7 +222,7 @@ public class MenuView {
         ServiceOrder order = new ServiceOrder(orderNumber, description, bicycle, mechanic);
 
         System.out.println("Mecanico atribuido: " + mechanic.getName()
-                + " | Prazo minimo inicial: " + formatDate(order.getEstimatedDeliveryDate()));
+                + " | Prazo previsto: " + formatDate(order.getEstimatedDeliveryDate()));
         System.out.println("Adicione os servicos (descricao vazia para encerrar).");
         while (true) {
             String serviceDescription = readText("Descricao do servico: ");
@@ -683,7 +683,7 @@ public class MenuView {
         for (int i = 0; i < bicycles.size(); i++) {
             Bicycle bicycle = bicycles.get(i);
             System.out.println((i + 1) + ". " + bicycle.getBrand() + " " + bicycle.getModel()
-                    + " (" + bicycle.getYear() + ") | Quadro: " + bicycle.getFrameNumber()
+                    + " (" + bicycle.getYear() + ") | Cor: " + bicycle.getColor() + " | Quadro: " + bicycle.getFrameNumber()
                     + " | Cliente: " + bicycle.getCustomer().getName());
         }
     }
