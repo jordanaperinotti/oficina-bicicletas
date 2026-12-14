@@ -18,7 +18,7 @@ As consultas de atraso e prazo próximo usam a data do computador. De 14 a 20/12
 
 ![Diagrama de classes](docs/class-diagram.png)
 
-- Versão editável: [docs/class-diagram.html](docs/class-diagram.svg).
+- Versão editável: [docs/class-diagram.html](docs/class-diagram.html).
 - Editor: [digstdio](https://fernandohaeser.github.io/diagram-studio/#/app)
 
 ## Modelagem proposta (inicial)
@@ -45,7 +45,7 @@ As consultas de atraso e prazo próximo usam a data do computador. De 14 a 20/12
 - `Payment` registra valor, data e forma de pagamento (`PaymentMethod`). A ordem rejeita pagamentos que excedam o saldo restante.
 - `Appointment` registra a data e as observações de um agendamento relacionado a uma bicicleta.
 - `ServiceHistory` mantém o histórico de ordens de uma bicicleta e informa o último mecânico que a atendeu.
-- `Calculable` é implementada por `ServiceOrder`, que calcula a mão de obra dos serviços mais o valor das peças.
+- `Calculable` é implementada por `ServiceOrder`, que calcula a mão de obra dos serviços mais o valor das peças, e por `PartStock`, que calcula o valor parado em estoque.
 - `Model` será extraída em uma próxima etapa. Por enquanto, a bicicleta guarda marca e modelo como textos.
 
 ## Funcionalidades disponíveis

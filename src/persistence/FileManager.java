@@ -32,6 +32,7 @@ public class FileManager {
     };
     private static final String PAYMENTS_FILE = "payments.csv";
     private static final String TEMPORARY_SUFFIX = ".tmp";
+    private static final String BYTE_ORDER_MARK = "\uFEFF";
 
     private Path dataDirectory = Path.of("data");
     private boolean hasRejectedData;
@@ -431,10 +432,14 @@ public class FileManager {
             hasRejectedData = true;
             return new ArrayList<>();
         }
-        if (!fileLines.get(0).equals(header)) {
+        ArrayList<String> lines = new ArrayList<>(fileLines);
+        if (lines.get(0).startsWith(BYTE_ORDER_MARK)) {
+            lines.set(0, lines.get(0).substring(BYTE_ORDER_MARK.length()));
+        }
+        if (!lines.get(0).equals(header)) {
             throw new IOException("Cabecalho invalido no arquivo " + fileName + ".");
         }
-        return new ArrayList<>(fileLines);
+        return lines;
     }
 
     private String[] splitCsvLine(String line, String fileName, int lineNumber, int fieldCount) {

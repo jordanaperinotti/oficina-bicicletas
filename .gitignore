@@ -8,6 +8,10 @@ out/
 *.war
 *.ear
 
+# Backups e temporarios de dados
+data/backup-*/
+*.tmp
+
 # Logs
 *.log
 hs_err_pid*

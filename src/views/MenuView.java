@@ -561,6 +561,10 @@ public class MenuView {
     private static String readText(String message) {
         while (true) {
             System.out.print(message);
+            if (!scanner.hasNextLine()) {
+                System.out.println("\nEntrada encerrada. Sistema finalizado.");
+                System.exit(0);
+            }
             String input = scanner.nextLine().trim();
             if (input.contains(";")) {
                 System.out.println("Use outro caractere: o ponto e virgula separa as colunas do CSV.");
