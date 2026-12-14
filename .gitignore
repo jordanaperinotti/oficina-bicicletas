@@ -1,6 +1,7 @@
 # Arquivos compilados
 bin/
 out/
+out-test/
 *.class
 
 # Pacotes Java

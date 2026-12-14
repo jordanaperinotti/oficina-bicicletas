@@ -36,15 +36,22 @@ public class FileManager {
     private static final String TEMPORARY_SUFFIX = ".tmp";
     private static final String BYTE_ORDER_MARK = "\uFEFF";
 
-    private Path dataDirectory = Path.of("data");
+    private final Path dataDirectory;
     private boolean hasRejectedData;
     private ArrayList<Customer> customers = new ArrayList<>();
     private ArrayList<Mechanic> mechanics = new ArrayList<>();
     private ArrayList<Bicycle> bicycles = new ArrayList<>();
     private ArrayList<ServiceOrder> serviceOrders = new ArrayList<>();
     private ArrayList<PartStock> stock = new ArrayList<>();
-
     private ArrayList<Appointment> appointments = new ArrayList<>();
+
+    public FileManager() {
+        this(Path.of("data"));
+    }
+
+    public FileManager(Path dataDirectory) {
+        this.dataDirectory = dataDirectory;
+    }
 
     public void loadData() throws IOException {
         validateDataFiles();

@@ -14,6 +14,15 @@ Execute o programa a partir da raiz do projeto para carregar esses dados. O prog
 
 As consultas de atraso e prazo próximo usam a data do computador. De 14 a 20/12/2026, os prazos de [orders.csv](data/orders.csv) dão pelo menos dois resultados em cada uma dessas consultas.
 
+## Testes
+
+Os testes não usam biblioteca externa. A partir da raiz do projeto:
+
+```bash
+javac -encoding UTF-8 -d out-test $(find src test -name '*.java')
+java -cp out-test DomainTests
+```
+
 ## Diagrama de classes
 
 ![Diagrama de classes](docs/class-diagram.png)
