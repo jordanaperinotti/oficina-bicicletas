@@ -7,6 +7,7 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.ResolverStyle;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Scanner;
@@ -18,9 +19,11 @@ import interfaces.Calculable;
 import models.Bicycle;
 import models.Customer;
 import models.Mechanic;
+import models.Part;
 import models.PartStock;
 import models.Payment;
 import models.PaymentMethod;
+import models.Person;
 import models.Service;
 import models.ServiceOrder;
 import models.ServiceStatus;
@@ -95,6 +98,9 @@ public class MenuView {
                     case 12:
                         saveData();
                         break;
+                    case 14:
+                        showOrderDetails();
+                        break;
                     case 0:
                         if (!saveData() && !confirmExitWithoutSaving()) {
                             option = -1;
@@ -131,6 +137,7 @@ public class MenuView {
         System.out.println("10. Atualizar ordem (status, prazo, pecas ou pagamento)");
         System.out.println("11. Buscas e relatorios");
         System.out.println("12. Salvar dados");
+        System.out.println("14. Detalhes de uma ordem");
         System.out.println("0. Salvar e sair");
     }
 
@@ -298,6 +305,10 @@ public class MenuView {
                 }
                 listStock();
                 PartStock selectedPart = stock.get(readIndex("Peca na lista: ", stock.size()));
+                if (!selectedPart.hasAvailable(1)) {
+                    System.out.println("Peca sem estoque.");
+                    return;
+                }
                 order.usePart(selectedPart, readPositiveInteger("Quantidade utilizada: "));
                 break;
             case 4:
@@ -329,6 +340,7 @@ public class MenuView {
         System.out.println("6. Ordens aguardando retirada");
         System.out.println("7. Saldo pendente das ordens");
         System.out.println("8. Resumo financeiro (ordens e estoque separados)");
+        System.out.println("9. Pessoas cadastradas (clientes e mecanicos)");
         int option = readInteger("Escolha uma consulta: ");
         switch (option) {
             case 1:
@@ -359,6 +371,9 @@ public class MenuView {
             case 8:
                 showCalculableSummary();
                 break;
+            case 9:
+                listPeople();
+                break;
             default:
                 System.out.println("Consulta invalida.");
         }
@@ -377,16 +392,7 @@ public class MenuView {
                 history.addAll(bicycle.getServiceHistory().getServiceOrders());
             }
         }
-        for (int i = 0; i < history.size() - 1; i++) {
-            for (int j = i + 1; j < history.size(); j++) {
-                ServiceOrder first = history.get(i);
-                ServiceOrder second = history.get(j);
-                if (second.getOpeningDate().isAfter(first.getOpeningDate())) {
-                    history.set(i, second);
-                    history.set(j, first);
-                }
-            }
-        }
+        history.sort(Comparator.comparing(ServiceOrder::getOpeningDate).reversed());
         listServiceOrders(history);
     }
 
@@ -434,12 +440,81 @@ public class MenuView {
             if (item.getAvailableQuantity() <= 2) {
                 System.out.println(item.getDescription() + " | disponivel: "
                         + item.getAvailableQuantity());
+                printSupplierContact(item.getSupplier());
                 found = true;
             }
         }
         if (!found) {
             System.out.println("Nao ha pecas com estoque baixo.");
         }
+    }
+
+    private static void printSupplierContact(Supplier supplier) {
+        if (supplier == null) {
+            System.out.println("   Fornecedor nao informado.");
+            return;
+        }
+        System.out.println("   Fornecedor: " + supplier.getName() + " | CNPJ: " + supplier.getCnpj()
+                + " | Telefone: " + supplier.getPhone() + " | E-mail: " + supplier.getEmail());
+    }
+
+    private static void listPeople() {
+        List<Person> people = new ArrayList<>(customers);
+        people.addAll(mechanics);
+        people.sort(Comparator.comparing(Person::getName, String.CASE_INSENSITIVE_ORDER));
+        System.out.println("\n--- Pessoas cadastradas ---");
+        if (people.isEmpty()) {
+            System.out.println("Nenhuma pessoa cadastrada.");
+            return;
+        }
+        for (Person person : people) {
+            System.out.println(person.getRole() + " | " + person.getName() + " | Telefone: " + person.getPhone());
+        }
+    }
+
+    private static void showOrderDetails() {
+        if (serviceOrders.isEmpty()) {
+            System.out.println("Nao ha ordens de servico.");
+            return;
+        }
+        listServiceOrders(serviceOrders);
+        ServiceOrder order = fileManager.findServiceOrder(readInteger("Numero da OS: "));
+        if (order == null) {
+            System.out.println("Ordem nao encontrada.");
+            return;
+        }
+        System.out.println("\n--- OS " + order.getNumber() + " | " + order.getStatus() + " ---");
+        System.out.println("Descricao: " + order.getDescription());
+        System.out.println("Aberta em: " + formatDate(order.getOpeningDate())
+                + " | Prazo: " + formatDate(order.getEstimatedDeliveryDate()));
+        System.out.println("Servicos:");
+        for (Service service : order.getServices()) {
+            System.out.println("   " + service.getDescription() + " | "
+                    + formatMoney(service.getLaborCost()));
+        }
+        System.out.println("Pecas:");
+        if (order.getParts().isEmpty()) {
+            System.out.println("   Nenhuma peca utilizada.");
+        }
+        for (Part part : order.getParts()) {
+            System.out.println("   " + part.getQuantity() + " x " + part.getDescription() + " | "
+                    + formatMoney(part.getUnitPrice()));
+        }
+        System.out.println("Pagamentos:");
+        if (order.getPayments().isEmpty()) {
+            System.out.println("   Nenhum pagamento registrado.");
+        }
+        for (Payment payment : order.getPayments()) {
+            System.out.println("   " + formatDate(payment.getPaymentDate()) + " | " + payment.getMethod()
+                    + " | " + formatMoney(payment.getAmount()));
+        }
+        System.out.println("Total: " + formatMoney(order.calculateTotal())
+                + " | Pago: " + formatMoney(order.getAmountPaid())
+                + " | Saldo: " + formatMoney(order.getRemainingBalance()));
+    }
+
+    private static String formatMoney(double amount) {
+        return "R$ " + String.format("%.2f", amount);
     }
 
     private static void listOutstandingBalances() {
@@ -502,6 +577,7 @@ public class MenuView {
         for (int i = 0; i < mechanics.size(); i++) {
             Mechanic mechanic = mechanics.get(i);
             System.out.println((i + 1) + ". " + mechanic.getName() + " | Matricula: " + mechanic.getBadge()
+                    + " | Salario: " + formatMoney(mechanic.getSalary())
                     + " | " + (isMechanicAvailable(mechanic) ? "Livre" : "Ocupado"));
         }
     }
