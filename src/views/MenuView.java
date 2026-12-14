@@ -4,6 +4,8 @@ import java.io.Console;
 import java.io.IOException;
 import java.nio.charset.Charset;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.ResolverStyle;
 import java.util.ArrayList;
@@ -16,6 +18,7 @@ import exceptions.BusinessRuleException;
 import exceptions.DuplicateRegistrationException;
 import exceptions.MechanicUnavailableException;
 import interfaces.Calculable;
+import models.Appointment;
 import models.Bicycle;
 import models.Customer;
 import models.Mechanic;
@@ -36,12 +39,15 @@ public class MenuView {
     private static DateTimeFormatter BRAZILIAN_DATE =
             DateTimeFormatter.ofPattern("dd/MM/uuuu", Locale.forLanguageTag("pt-BR"))
                     .withResolverStyle(ResolverStyle.STRICT);
+    private static DateTimeFormatter HOUR_AND_MINUTE =
+            DateTimeFormatter.ofPattern("HH:mm").withResolverStyle(ResolverStyle.STRICT);
     private static FileManager fileManager;
     private static ArrayList<Customer> customers;
     private static ArrayList<Mechanic> mechanics;
     private static ArrayList<Bicycle> bicycles;
     private static ArrayList<ServiceOrder> serviceOrders;
     private static ArrayList<PartStock> stock;
+    private static ArrayList<Appointment> appointments;
 
     private static Charset consoleCharset() {
         Console console = System.console();
@@ -55,6 +61,7 @@ public class MenuView {
         bicycles = fileManager.getBicycles();
         serviceOrders = fileManager.getServiceOrders();
         stock = fileManager.getStock();
+        appointments = fileManager.getAppointments();
 
         int option;
         do {
@@ -98,6 +105,9 @@ public class MenuView {
                     case 12:
                         saveData();
                         break;
+                    case 13:
+                        manageAppointments();
+                        break;
                     case 14:
                         showOrderDetails();
                         break;
@@ -137,6 +147,7 @@ public class MenuView {
         System.out.println("10. Atualizar ordem (status, prazo, pecas ou pagamento)");
         System.out.println("11. Buscas e relatorios");
         System.out.println("12. Salvar dados");
+        System.out.println("13. Agendamentos");
         System.out.println("14. Detalhes de uma ordem");
         System.out.println("0. Salvar e sair");
     }
@@ -267,6 +278,75 @@ public class MenuView {
         }
         if (saveData()) {
             System.out.println("Estoque atualizado.");
+        }
+    }
+
+    private static void manageAppointments() {
+        System.out.println("\n--- Agendamentos ---");
+        System.out.println("1. Agendar atendimento");
+        System.out.println("2. Listar proximos agendamentos");
+        int option = readInteger("Escolha uma opcao: ");
+        switch (option) {
+            case 1:
+                scheduleAppointment();
+                break;
+            case 2:
+                listUpcomingAppointments();
+                break;
+            default:
+                System.out.println("Opcao invalida.");
+        }
+    }
+
+    private static void scheduleAppointment() {
+        if (bicycles.isEmpty()) {
+            System.out.println("Cadastre uma bicicleta antes de agendar.");
+            return;
+        }
+        Bicycle bicycle = selectBicycle();
+        LocalDate date = readDate("Data (dd/mm/aaaa): ", LocalDate.now());
+        LocalDateTime scheduledAt = LocalDateTime.of(date, readTime("Horario (hh:mm): "));
+        for (Appointment existing : appointments) {
+            if (existing.getBicycle() == bicycle && existing.getScheduledAt().equals(scheduledAt)) {
+                throw new DuplicateRegistrationException("Essa bicicleta ja esta agendada nesse horario.");
+            }
+        }
+        appointments.add(new Appointment(bicycle, scheduledAt, readText("Observacoes: ")));
+        if (saveData()) {
+            System.out.println("Agendamento registrado.");
+        }
+    }
+
+    private static void listUpcomingAppointments() {
+        LocalDateTime now = LocalDateTime.now();
+        List<Appointment> upcoming = new ArrayList<>();
+        for (Appointment appointment : appointments) {
+            if (appointment.isUpcoming(now)) {
+                upcoming.add(appointment);
+            }
+        }
+        upcoming.sort(Comparator.comparing(Appointment::getScheduledAt));
+        System.out.println("\n--- Proximos agendamentos (" + upcoming.size() + ") ---");
+        if (upcoming.isEmpty()) {
+            System.out.println("Nenhum agendamento futuro.");
+            return;
+        }
+        for (Appointment appointment : upcoming) {
+            System.out.println(formatDate(appointment.getScheduledAt().toLocalDate()) + " "
+                    + appointment.getScheduledAt().toLocalTime().format(HOUR_AND_MINUTE)
+                    + " | " + appointment.getCustomer().getName()
+                    + " | " + appointment.getBicycle().getBrand() + " " + appointment.getBicycle().getModel()
+                    + " | " + appointment.getNotes());
+        }
+    }
+
+    private static LocalTime readTime(String message) {
+        while (true) {
+            try {
+                return LocalTime.parse(readText(message), HOUR_AND_MINUTE);
+            } catch (java.time.format.DateTimeParseException error) {
+                System.out.println("Horario invalido. Use o formato hh:mm.");
+            }
         }
     }
 
@@ -703,7 +783,7 @@ public class MenuView {
             try {
                 LocalDate date = LocalDate.parse(input, BRAZILIAN_DATE);
                 if (date.isBefore(earliestDate)) {
-                    System.out.println("O prazo nao pode ser anterior a "
+                    System.out.println("A data nao pode ser anterior a "
                             + formatDate(earliestDate) + ".");
                     continue;
                 }

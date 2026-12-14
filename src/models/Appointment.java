@@ -9,16 +9,27 @@ public class Appointment {
     private String notes;
 
     public Appointment(Bicycle bicycle, LocalDateTime scheduledAt, String notes) {
+        this(bicycle, scheduledAt, notes, true);
+    }
+
+    public static Appointment restore(Bicycle bicycle, LocalDateTime scheduledAt, String notes) {
+        return new Appointment(bicycle, scheduledAt, notes, false);
+    }
+
+    private Appointment(Bicycle bicycle, LocalDateTime scheduledAt, String notes, boolean requiresFutureDate) {
         if (bicycle == null || scheduledAt == null) {
             throw new IllegalArgumentException("Bicicleta e data do agendamento sao obrigatorios.");
         }
-        LocalDateTime now = LocalDateTime.now();
-        if (scheduledAt.isBefore(now)) {
+        if (requiresFutureDate && scheduledAt.isBefore(LocalDateTime.now())) {
             throw new IllegalArgumentException("Agendamento nao pode ser no passado.");
         }
         this.bicycle = bicycle;
         this.scheduledAt = scheduledAt;
-        this.notes = notes;
+        this.notes = notes == null ? "" : notes;
+    }
+
+    public boolean isUpcoming(LocalDateTime reference) {
+        return !scheduledAt.isBefore(reference);
     }
 
     public Customer getCustomer() {

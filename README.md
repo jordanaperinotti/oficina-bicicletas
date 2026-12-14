@@ -8,7 +8,7 @@ O `main` cria o `FileManager` e carrega os dados antes de iniciar o menu. O `Men
 
 ## Dados de demonstração
 
-Os oito CSVs de [data/](data/) contêm dados fictícios para a apresentação. Há quatro ordens no histórico de cada cliente, duas ordens para cada status, duas peças com estoque baixo e ordens com saldo pendente. Para testar o histórico, use o CPF `000.000.000-01`.
+Os nove CSVs de [data/](data/) contêm dados fictícios para a apresentação. Há quatro ordens no histórico de cada cliente, duas ordens para cada status, duas peças com estoque baixo e ordens com saldo pendente. Para testar o histórico, use o CPF `000.000.000-01`.
 
 Execute o programa a partir da raiz do projeto para carregar esses dados. O programa salva as alterações na própria pasta `data`.
 
@@ -60,4 +60,4 @@ As consultas de atraso e prazo próximo usam a data do computador. De 14 a 20/12
 - CSVs separados para clientes, mecânicos, bicicletas, estoque, ordens e itens de serviço/peças. As ordens são reabertas ligadas às mesmas bicicletas e mecânicos após o carregamento.
 - A leitura confere cabeçalhos, quantidade de campos, tipos, identificadores repetidos e referências; ignora linhas inválidas com aviso, sem deixar relações apontarem para registros inexistentes. Quando algo é ignorado, os arquivos originais são copiados para `data/backup-<data e hora>`. O ponto e vírgula separa colunas, então não pode ser usado dentro dos campos digitados.
 
-Pagamentos são registrados em "Atualizar ordem" e gravados em `payments.csv`. Agendamentos possuem modelo, mas ainda não têm operação no menu.
+Pagamentos são registrados em "Atualizar ordem" e gravados em `payments.csv`. Agendamentos são criados e listados na opção 13 e gravados em `appointments.csv`, que é opcional ao abrir.
