@@ -385,17 +385,22 @@ public class MenuView {
         System.out.println("3. Utilizar peca do estoque");
         System.out.println("4. Registrar pagamento");
         int option = readInteger("Escolha uma opcao: ");
+        String changeSummary;
         switch (option) {
             case 1:
+                ServiceStatus previousStatus = order.getStatus();
                 ServiceStatus[] statuses = ServiceStatus.values();
                 for (int i = 0; i < statuses.length; i++) {
                     System.out.println((i + 1) + ". " + statuses[i]);
                 }
                 order.updateStatus(statuses[readIndex("Novo status: ", statuses.length)], serviceOrders);
+                changeSummary = "status alterado de " + previousStatus + " para " + order.getStatus();
                 break;
             case 2:
+                LocalDate previousDeadline = order.getEstimatedDeliveryDate();
                 LocalDate deadline = readDate("Novo prazo (dd/mm/aaaa): ", LocalDate.now());
                 order.updateEstimatedDeliveryDate(deadline);
+                changeSummary = "prazo alterado de " + formatDate(previousDeadline) + " para " + formatDate(deadline);
                 break;
             case 3:
                 if (stock.isEmpty()) {
@@ -408,7 +413,9 @@ public class MenuView {
                     System.out.println("Peca sem estoque.");
                     return;
                 }
-                order.usePart(selectedPart, readPositiveInteger("Quantidade utilizada: "));
+                int usedQuantity = readPositiveInteger("Quantidade utilizada: ");
+                order.usePart(selectedPart, usedQuantity);
+                changeSummary = "peca adicionada (" + usedQuantity + " x " + selectedPart.getDescription() + ")";
                 break;
             case 4:
                 System.out.println("Saldo: R$ " + String.format("%.2f", order.getRemainingBalance()));
@@ -417,15 +424,17 @@ public class MenuView {
                     System.out.println((i + 1) + ". " + methods[i]);
                 }
                 PaymentMethod method = methods[readIndex("Forma de pagamento: ", methods.length)];
-                order.addPayment(new Payment(readNonNegativeDouble("Valor: "), method));
+                Payment payment = new Payment(readNonNegativeDouble("Valor: "), method);
+                order.addPayment(payment);
+                changeSummary = "pagamento registrado (" + formatMoney(payment.getAmount()) + " em " + method + ")";
                 break;
             default:
                 System.out.println("Opcao invalida.");
                 return;
         }
         if (saveData()) {
-            System.out.println("Ordem atualizada. Total: R$ " + String.format("%.2f", order.calculateTotal())
-                    + " | Saldo: R$ " + String.format("%.2f", order.getRemainingBalance()));
+            System.out.println("Ordem atualizada: " + changeSummary + ".");
+            printOrderDetails(order);
         }
     }
 
@@ -600,6 +609,10 @@ public class MenuView {
             System.out.println("Ordem nao encontrada.");
             return;
         }
+        printOrderDetails(order);
+    }
+
+    private static void printOrderDetails(ServiceOrder order) {
         System.out.println("\n--- OS " + order.getNumber() + " | " + order.getStatus() + " ---");
         System.out.println("Descricao: " + order.getDescription());
         System.out.println("Aberta em: " + formatDate(order.getOpeningDate())

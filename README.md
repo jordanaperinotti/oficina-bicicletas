@@ -54,7 +54,7 @@ As consultas de atraso e prazo próximo usam a data do computador. De 14 a 20/12
 - Abertura de ordem com prazo inicial de cinco dias e ao menos um serviço; a atribuição prioriza o último mecânico da bicicleta se estiver livre e, caso contrário, seleciona outro mecânico livre.
 - Atualização de status e prazo, baixa de peças do estoque e cálculo de mão de obra mais peças. Uma ordem só é finalizada quando não há saldo pendente.
 - Consultas por histórico do cliente, status, atrasos, prazos próximos, estoque baixo, ordens aguardando retirada e saldos pendentes.
-- Detalhe de uma ordem (opção 14): descrição, datas, serviços, peças, pagamentos, total pago e saldo.
+- Detalhe de uma ordem (opção 14): descrição, datas, serviços, peças, pagamentos, total pago e saldo. O mesmo detalhe aparece depois de cada atualização, junto com o que mudou.
 - Lista única de pessoas cadastradas, que usa `getRole` de forma polimórfica; contato do fornecedor na consulta de estoque baixo.
 - Exceções de regra de negócio tratadas no menu para que erros como falta de estoque ou de mecânico não encerrem o programa.
 - CSVs separados para clientes, mecânicos, bicicletas, estoque, ordens e itens de serviço/peças. As ordens são reabertas ligadas às mesmas bicicletas e mecânicos após o carregamento.
